@@ -1,0 +1,3565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>3D Thermal Cooking Lab — Interactive Skillet, Spatula &amp; Carryover Simulator</title>
+  <!-- Three.js r128 & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    /* ==========================================================================
+       1. SF PRO TYPOGRAPHY & APPLE GLASSMORPHIC DESIGN TOKENS
+       ========================================================================== */
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "SF Mono", sans-serif;
+      --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+      --bg-canvas: #0b0e14;
+      --glass-surface: rgba(18, 22, 31, 0.78);
+      --glass-surface-elevated: rgba(25, 31, 44, 0.88);
+      --glass-border: rgba(255, 255, 255, 0.14);
+      --glass-border-strong: rgba(255, 255, 255, 0.26);
+
+      --text-primary: #f5f7fa;
+      --text-secondary: #a4b0c4;
+      --text-tertiary: #707d94;
+
+      --tint-blue: #0a84ff;
+      --tint-sky: #5ac8fa;
+      --tint-green: #30d158;
+      --tint-orange: #ff9f0a;
+      --tint-red: #ff453a;
+      --tint-indigo: #5e5ce6;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-xl: 20px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      user-select: none;
+    }
+
+    button, select, input {
+      font-family: var(--font-sans);
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Full-Viewport 3D WebGL Container */
+    #scene-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      touch-action: none;
+      outline: none;
+    }
+
+    /* Shared Glassmorphic Surface */
+    .glass-card {
+      background: var(--glass-surface);
+      backdrop-filter: blur(22px) saturate(165%);
+      -webkit-backdrop-filter: blur(22px) saturate(165%);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    /* ==========================================================================
+       2. MINIMAL TOP FLOATING HEADER BAR
+       ========================================================================== */
+    .top-hud {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .top-pill-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 12px;
+      border-radius: var(--radius-lg);
+      pointer-events: auto;
+    }
+
+    .brand-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: linear-gradient(145deg, #ff7a2f, #ff3b30 62%, #5e5ce6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(255, 69, 58, 0.35);
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-hint {
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-weight: 400;
+    }
+
+    .clock-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      border-radius: var(--radius-sm);
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--tint-green);
+      box-shadow: 0 0 8px var(--tint-green);
+    }
+
+    .status-dot.paused {
+      background: var(--tint-orange);
+      box-shadow: none;
+    }
+
+    .seg-control {
+      display: inline-flex;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 9px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      padding: 4px 8px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      border-radius: 7px;
+      transition: all 0.16s ease;
+    }
+
+    .seg-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .seg-btn.active {
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .controls-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border-radius: var(--radius-lg);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: #ffffff;
+      background: var(--glass-surface-elevated);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--glass-border-strong);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+      pointer-events: auto;
+      transition: all 0.18s ease;
+    }
+
+    .controls-toggle-btn:hover {
+      background: rgba(34, 44, 66, 0.92);
+      border-color: var(--tint-sky);
+    }
+
+    .controls-toggle-btn.open {
+      background: rgba(10, 132, 255, 0.28);
+      border-color: var(--tint-blue);
+    }
+
+    .kbd-badge {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text-secondary);
+    }
+
+    /* ==========================================================================
+       3. HIDDEN-BY-DEFAULT SKILLET & PHYSICS CONTROLS DRAWER (SLIDE-OVER)
+       ========================================================================== */
+    .skillet-drawer {
+      position: fixed;
+      top: 66px;
+      right: 14px;
+      bottom: 148px;
+      width: 358px;
+      max-width: calc(100vw - 28px);
+      z-index: 28;
+      border-radius: var(--radius-xl);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transform: translateX(calc(100% + 28px));
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+    }
+
+    .skillet-drawer.open {
+      transform: translateX(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .drawer-header {
+      padding: 12px 15px;
+      border-bottom: 1px solid var(--glass-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(10, 14, 22, 0.45);
+    }
+
+    .drawer-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .drawer-scroll {
+      padding: 12px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+    }
+
+    .drawer-section {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .sec-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .sf-select {
+      width: 100%;
+      background: rgba(0, 0, 0, 0.42);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-md);
+      padding: 8px 10px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-primary);
+      outline: none;
+    }
+
+    .sf-select:focus {
+      border-color: var(--tint-blue);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      background: transparent;
+      height: 20px;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+      margin-top: -5.5px;
+    }
+
+    .drawer-row-btns {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+    }
+
+    .sf-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 7px 10px;
+      border-radius: var(--radius-md);
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--glass-border);
+      transition: all 0.15s ease;
+    }
+
+    .sf-btn:hover {
+      background: rgba(255, 255, 255, 0.15);
+      border-color: var(--glass-border-strong);
+    }
+
+    .sf-btn.xray-active {
+      background: linear-gradient(135deg, rgba(94, 92, 230, 0.45), rgba(90, 200, 250, 0.35));
+      border-color: #8e8cf7;
+      color: #ffffff;
+    }
+
+    /* Telemetry Grid inside Drawer */
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .tele-card {
+      background: rgba(0, 0, 0, 0.34);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 7px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .tele-k {
+      font-size: 10px;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .tele-v {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+
+    .tele-s {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 9.5px;
+      color: var(--text-tertiary);
+    }
+
+    /* 6-Face Thermal & Sear Mini Matrix */
+    .faces-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+
+    .face-chip {
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 8px;
+      padding: 5px 7px;
+      font-size: 10.5px;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .face-chip.pan-contact {
+      border-color: rgba(255, 69, 58, 0.55);
+      background: rgba(255, 69, 58, 0.12);
+    }
+
+    .chart-box {
+      background: rgba(0, 0, 0, 0.38);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: var(--radius-md);
+      padding: 8px 10px;
+    }
+
+    #temp-chart-svg {
+      width: 100%;
+      height: 134px;
+      display: block;
+    }
+
+    /* ==========================================================================
+       4. ALWAYS-ACCESSIBLE BOTTOM KITCHEN ACTION DOCK
+       ========================================================================== */
+    .kitchen-dock-wrap {
+      position: fixed;
+      bottom: 14px;
+      left: 14px;
+      right: 14px;
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .kitchen-dock {
+      width: 100%;
+      max-width: 980px;
+      border-radius: var(--radius-xl);
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      pointer-events: auto;
+    }
+
+    /* Dock Top Row: Chunk Selector Tabs + Gas Burner Heat Controller */
+    .dock-top-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+    }
+
+    .chunk-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .chunk-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 500;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--text-secondary);
+      transition: all 0.15s ease;
+    }
+
+    .chunk-tab:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text-primary);
+    }
+
+    .chunk-tab.active {
+      background: rgba(10, 132, 255, 0.24);
+      border-color: var(--tint-blue);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .chunk-swatch {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    /* Gas Burner Heat Controller */
+    .heat-control-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+      background: rgba(0, 0, 0, 0.34);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 11px;
+      padding: 4px 9px;
+    }
+
+    .heat-readout {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .heat-step-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.1);
+      font-size: 14px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s;
+    }
+
+    .heat-step-btn:hover {
+      background: rgba(255, 255, 255, 0.22);
+    }
+
+    .heat-mini-slider {
+      width: 82px !important;
+      height: 16px !important;
+    }
+
+    .heat-presets {
+      display: inline-flex;
+      gap: 3px;
+    }
+
+    .heat-preset-btn {
+      padding: 3px 6px;
+      border-radius: 6px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid transparent;
+      transition: all 0.15s;
+    }
+
+    .heat-preset-btn:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .heat-preset-btn.active {
+      background: rgba(255, 69, 58, 0.25);
+      border-color: rgba(255, 69, 58, 0.6);
+      color: #ffd5d2;
+    }
+
+    /* Dock Bottom Row: Grab Spatula, Flip 180°, Roll Sideways 90°, Season Salt, 3D X-Ray */
+    .dock-actions-row {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr 1fr 1fr 1fr;
+      gap: 8px;
+    }
+
+    .dock-tool-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 9px 10px;
+      border-radius: var(--radius-md);
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text-primary);
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .dock-tool-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    .dock-tool-btn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .dock-tool-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .tool-grab {
+      background: linear-gradient(135deg, rgba(48, 209, 88, 0.24), rgba(10, 132, 255, 0.24));
+      border-color: rgba(48, 209, 88, 0.48);
+      color: #dcfce7;
+    }
+
+    .tool-grab.holding {
+      background: linear-gradient(135deg, rgba(255, 159, 10, 0.45), rgba(255, 69, 58, 0.38));
+      border-color: #ff9f0a;
+      color: #ffffff;
+      box-shadow: 0 0 20px rgba(255, 159, 10, 0.42);
+    }
+
+    .tool-flip {
+      background: rgba(255, 159, 10, 0.16);
+      border-color: rgba(255, 159, 10, 0.38);
+      color: #ffe2b3;
+    }
+
+    .tool-side {
+      background: rgba(90, 200, 250, 0.16);
+      border-color: rgba(90, 200, 250, 0.38);
+      color: #d6f3ff;
+    }
+
+    .tool-salt {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.3);
+      color: #ffffff;
+    }
+
+    .tool-xray.active {
+      background: linear-gradient(135deg, rgba(94, 92, 230, 0.48), rgba(90, 200, 250, 0.38));
+      border-color: #8e8cf7;
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(94, 92, 230, 0.4);
+    }
+
+    /* Floating Status Toast, Spatula Gesture Guide & X-Ray Scale */
+    .status-toast {
+      position: fixed;
+      top: 66px;
+      left: 14px;
+      z-index: 24;
+      padding: 7px 12px;
+      border-radius: var(--radius-md);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .spatula-guide-pill {
+      position: fixed;
+      top: 106px;
+      left: 14px;
+      z-index: 24;
+      padding: 8px 12px;
+      border-radius: var(--radius-md);
+      font-size: 11.5px;
+      color: #fef3c7;
+      background: rgba(42, 24, 8, 0.85);
+      border: 1px solid rgba(255, 159, 10, 0.55);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      display: none;
+      flex-direction: column;
+      gap: 3px;
+      pointer-events: none;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    .spatula-guide-pill.visible {
+      display: flex;
+    }
+
+    .xray-scale-pill {
+      position: fixed;
+      bottom: 148px;
+      left: 14px;
+      z-index: 24;
+      padding: 8px 12px;
+      border-radius: var(--radius-md);
+      width: 224px;
+      display: none;
+      flex-direction: column;
+      gap: 5px;
+      pointer-events: none;
+    }
+
+    .xray-scale-pill.visible {
+      display: flex;
+    }
+
+    .xray-gradient-bar {
+      height: 8px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #1d4ed8 0%, #06b6d4 28%, #eab308 55%, #f97316 78%, #ef4444 100%);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    /* SF Pro Keyboard Shortcut Bar & Live Keycap Visual Feedback */
+    .kbd-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px 10px;
+      padding: 6px 12px;
+      border-radius: var(--radius-lg);
+      font-size: 11px;
+      color: var(--text-secondary);
+      pointer-events: auto;
+    }
+
+    .kbd-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 6px;
+      border-radius: 7px;
+      transition: all 0.14s ease;
+    }
+
+    .kbd-item.lit {
+      background: rgba(10, 132, 255, 0.34);
+      color: #ffffff;
+      box-shadow: 0 0 14px rgba(10, 132, 255, 0.45);
+      transform: translateY(-1px);
+    }
+
+    .keycap {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-bottom-width: 2px;
+      color: #f8fafc;
+      letter-spacing: 0.01em;
+    }
+
+    .kbd-item.lit .keycap {
+      background: var(--tint-blue);
+      border-color: #93c5fd;
+      color: #ffffff;
+    }
+
+    @media (max-width: 860px) {
+      .brand-hint, .kbd-bar {
+        display: none;
+      }
+      .dock-actions-row {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .heat-mini-slider {
+        width: 58px !important;
+      }
+      .skillet-drawer {
+        bottom: 185px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Full-Viewport 3D WebGL Canvas (Focusable for immediate keyboard control) -->
+  <div id="scene-container" tabindex="0" aria-label="3D Kitchen Cooking Simulator Viewport"></div>
+
+  <!-- ========================================================================
+       TOP MINIMAL SF PRO HEADER + SKILLET CONTROLS TOGGLE
+       ======================================================================== -->
+  <header class="top-hud">
+    <div class="glass-card top-pill-group">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2c1 3 2.5 3.5 3.5 4.5A5 5 0 0 1 17 10a5 5 0 1 1-10 0c0-.3 0-.6.1-.9a2 2 0 1 0 3.3-2C8 4.5 11 2 12 2Z"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">
+          3D Thermal Cooking Lab
+          <span class="brand-hint">WASD/Arrows move spatula · Space/F flip · Q/E roll · P/Enter plate · Right-drag orbit</span>
+        </div>
+      </div>
+
+      <div class="clock-chip" title="Simulated elapsed cooking time">
+        <span class="status-dot" id="sim-status-dot"></span>
+        <span id="sim-clock">00:00</span>
+      </div>
+
+      <div class="seg-control" role="group" aria-label="Simulation speed">
+        <button type="button" class="seg-btn" data-speed="0">Pause</button>
+        <button type="button" class="seg-btn" data-speed="1">1×</button>
+        <button type="button" class="seg-btn active" data-speed="4">4×</button>
+        <button type="button" class="seg-btn" data-speed="12">12×</button>
+      </div>
+    </div>
+
+    <button type="button" id="btn-toggle-drawer" class="controls-toggle-btn" aria-expanded="false" aria-controls="skillet-drawer">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+        <line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/>
+        <circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="11" cy="18" r="2" fill="currentColor"/>
+      </svg>
+      <span id="drawer-toggle-label">Skillet Controls</span>
+      <span class="kbd-badge">C</span>
+    </button>
+  </header>
+
+  <!-- Live Physics Status Pill -->
+  <div class="glass-card status-toast" id="live-status-toast">
+    <span id="toast-icon">🔥</span>
+    <span id="toast-text">Chunk A (1.5 cm) vs Chunk B (4.0 cm) — use WASD/Arrows to move spatula &amp; Space/F to flip</span>
+  </div>
+
+  <!-- Interactive Spatula Gesture Guide (visible while holding the spatula) -->
+  <div class="spatula-guide-pill" id="spatula-guide-pill">
+    <div style="font-weight: 700; color: #ffffff;">🥄 Holding 5-Slot Turner Spatula</div>
+    <div>• <b>WASD / Arrow Keys</b> (or mouse glide): Slide beveled blade under meat to scoop</div>
+    <div>• <b>Space / F</b> (or flick UP): Flip meat 180° · <b>Q / E</b> (or flick side): Roll 90° sideways</div>
+    <div>• <b>P / Enter</b> (or click Plate/Pan): Scoop &amp; carry to Plate or back to Skillet · <b>Esc / G</b> put down</div>
+  </div>
+
+  <!-- 3D Thermal X-Ray Legend (shown when X-Ray is enabled) -->
+  <div class="glass-card xray-scale-pill" id="xray-legend">
+    <div style="font-size: 11px; font-weight: 600;">3D Volumetric Thermal Gradient</div>
+    <div class="xray-gradient-bar"></div>
+    <div class="mono" style="display:flex; justify-content:space-between; font-size:9.5px; color:var(--text-secondary);">
+      <span>20°C</span>
+      <span>65°C</span>
+      <span>120°C</span>
+      <span>180°C+</span>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       HIDDEN-BY-DEFAULT SKILLET & PHYSICS CONTROLS DRAWER
+       ======================================================================== -->
+  <aside class="glass-card skillet-drawer" id="skillet-drawer" aria-label="Skillet and Physics Controls">
+    <div class="drawer-header">
+      <span class="drawer-title">Skillet &amp; Thermal Physics Controls</span>
+      <button type="button" id="btn-close-drawer" class="sf-btn" style="padding: 4px 9px; font-size: 11px;">Done</button>
+    </div>
+
+    <div class="drawer-scroll">
+      <!-- Food Type Preset -->
+      <div class="drawer-section">
+        <div class="sec-label">
+          <label for="food-preset-select">Food Material Preset</label>
+          <span class="mono" id="drawer-alpha-readout" style="color: var(--tint-sky);">α = 1.35e-7 m²/s</span>
+        </div>
+        <select id="food-preset-select" class="sf-select">
+          <option value="beef" selected>Beef Steak Cubes (Target Core 63°C)</option>
+          <option value="chicken">Chicken Breast Chunks (Target Core 74°C)</option>
+          <option value="potato">Potato Cubes (Target Core 92°C)</option>
+        </select>
+      </div>
+
+      <!-- Selected Chunk Thickness -->
+      <div class="drawer-section">
+        <div class="sec-label">
+          <label for="chunk-thickness-slider">Chunk Thickness (L)</label>
+          <span class="mono" id="drawer-thickness-val" style="color: var(--tint-sky);">1.5 cm · t ∝ 2.25×</span>
+        </div>
+        <input type="range" id="chunk-thickness-slider" min="1.0" max="4.5" step="0.1" value="1.5" />
+      </div>
+
+      <!-- Add / Remove Chunks & Reset -->
+      <div class="drawer-row-btns">
+        <button type="button" id="btn-add-chunk" class="sf-btn">+ Add Chunk</button>
+        <button type="button" id="btn-remove-chunk" class="sf-btn">− Remove</button>
+        <button type="button" id="btn-reset-scene" class="sf-btn" style="color: #ffd5d2;">↺ Reset</button>
+      </div>
+
+      <!-- 3D Thermal X-Ray Toggle inside Drawer -->
+      <div class="drawer-section">
+        <div class="sec-label"><span>Volumetric Heat Inspection</span></div>
+        <button type="button" id="btn-drawer-xray" class="sf-btn" style="width:100%;">🧊 Toggle 3D Thermal X-Ray</button>
+      </div>
+
+      <!-- Camera Angle Presets -->
+      <div class="drawer-section">
+        <div class="sec-label"><span>Camera Angle</span></div>
+        <div class="seg-control" style="width:100%; justify-content:space-between;">
+          <button type="button" class="seg-btn active" data-cam="kitchen" style="flex:1;">Island 3D</button>
+          <button type="button" class="seg-btn" data-cam="top" style="flex:1;">Skillet Top</button>
+          <button type="button" class="seg-btn" data-cam="side" style="flex:1;">Stove Side</button>
+          <button type="button" class="seg-btn" data-cam="plate" style="flex:1;">Plate</button>
+        </div>
+      </div>
+
+      <!-- Real-Time Physics & Salt Telemetry -->
+      <div class="drawer-section">
+        <div class="sec-label">
+          <span id="drawer-chunk-heading">Chunk A Telemetry</span>
+          <span class="mono" id="drawer-doneness-badge" style="color: var(--tint-green);">Raw</span>
+        </div>
+        <div class="telemetry-grid">
+          <div class="tele-card">
+            <span class="tele-k">Core Temp</span>
+            <span class="tele-v" id="tele-core" style="color: var(--tint-green);">20.0°C</span>
+            <span class="tele-s" id="tele-carryover">Carryover +0.0°C</span>
+          </div>
+          <div class="tele-card">
+            <span class="tele-k">Pan Contact</span>
+            <span class="tele-v" id="tele-contact" style="color: var(--tint-orange);">20.0°C</span>
+            <span class="tele-s" id="tele-contact-face">Bottom Face</span>
+          </div>
+          <div class="tele-card">
+            <span class="tele-k">Juiciness</span>
+            <span class="tele-v" id="tele-juiciness" style="color: var(--tint-sky);">100%</span>
+            <span class="tele-s" id="tele-salt-effect">Salt: 0% (+0% h)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6-Face Independent Temperature & Sear Readout -->
+      <div class="drawer-section">
+        <div class="sec-label">
+          <span>6-Face Surface Temp &amp; Maillard Sear</span>
+          <span style="font-size:10px; color:var(--tint-red);">Red = Pan Contact</span>
+        </div>
+        <div class="faces-grid" id="six-faces-grid"></div>
+      </div>
+
+      <!-- Live Core vs. Contact Surface Temperature Chart -->
+      <div class="drawer-section">
+        <div class="sec-label">
+          <span>Core vs. Pan-Contact Surface Temp</span>
+          <span class="mono" style="font-size:10px; color:var(--tint-green);">Dashed = Target</span>
+        </div>
+        <div class="chart-box">
+          <svg id="temp-chart-svg" viewBox="0 0 310 134" preserveAspectRatio="none"></svg>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ========================================================================
+       ALWAYS-ACCESSIBLE BOTTOM KITCHEN ACTION DOCK + SF PRO KEYBOARD BAR
+       ======================================================================== -->
+  <div class="kitchen-dock-wrap">
+    <!-- Sleek SF Pro Keyboard Shortcut Strip with Live Keypress Visual Feedback -->
+    <div class="glass-card kbd-bar" id="kbd-shortcut-bar" aria-label="Keyboard shortcuts">
+      <div class="kbd-item" id="kbd-move"><span class="keycap">WASD</span><span class="keycap">▲▼◄►</span><span>Move Spatula</span></div>
+      <div class="kbd-item" id="kbd-flip"><span class="keycap">Space</span><span class="keycap">F</span><span>Flip 180°</span></div>
+      <div class="kbd-item" id="kbd-roll"><span class="keycap">Q</span><span class="keycap">E</span><span>Roll 90°</span></div>
+      <div class="kbd-item" id="kbd-plate"><span class="keycap">P</span><span class="keycap">Enter</span><span>Scoop / Plate</span></div>
+      <div class="kbd-item" id="kbd-salt"><span class="keycap">K</span><span>Season Salt</span></div>
+      <div class="kbd-item" id="kbd-heat"><span class="keycap">+</span><span class="keycap">−</span><span>Burner Heat</span></div>
+      <div class="kbd-item" id="kbd-chunk"><span class="keycap">Tab</span><span class="keycap">1–6</span><span>Chunk</span></div>
+      <div class="kbd-item" id="kbd-xray"><span class="keycap">X</span><span>X-Ray</span></div>
+    </div>
+
+    <div class="glass-card kitchen-dock">
+      <!-- Top Row: Chunk Selector Tabs + Gas Burner Heat Controller -->
+      <div class="dock-top-row">
+        <div class="chunk-tabs" id="dock-chunk-tabs" role="tablist" aria-label="Select meat chunk"></div>
+
+        <div class="heat-control-bar" aria-label="Gas stove burner heat control">
+          <div class="heat-readout">
+            <span>🔥</span>
+            <span class="mono" id="dock-pan-actual" style="color: var(--tint-orange);">220°C</span>
+            <span class="mono" id="dock-pan-target" style="font-size:10.5px; color:var(--text-secondary);">(Burner 220°)</span>
+          </div>
+          <button type="button" class="heat-step-btn" id="btn-heat-down" title="Reduce gas burner heat by 20°C">−</button>
+          <input type="range" id="dock-heat-slider" class="heat-mini-slider" min="24" max="260" step="1" value="220" aria-label="Gas burner target temperature" />
+          <button type="button" class="heat-step-btn" id="btn-heat-up" title="Increase gas burner heat by 20°C">+</button>
+          <div class="heat-presets">
+            <button type="button" class="heat-preset-btn" data-heat="24">Off</button>
+            <button type="button" class="heat-preset-btn" data-heat="120">Low</button>
+            <button type="button" class="heat-preset-btn" data-heat="175">Med</button>
+            <button type="button" class="heat-preset-btn active" data-heat="220">High</button>
+            <button type="button" class="heat-preset-btn" data-heat="260">Sear</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Row: Grab Spatula, Flip 180°, Roll Sideways 90°, Season Salt, 3D X-Ray -->
+      <div class="dock-actions-row">
+        <button type="button" id="btn-grab-spatula" class="dock-tool-btn tool-grab" title="Grab slotted turner spatula (Shortcut: G)">
+          <span>🥄</span>
+          <span id="grab-spatula-label">Grab Spatula</span>
+          <span class="kbd-badge">G</span>
+        </button>
+
+        <button type="button" id="btn-flip-vertical" class="dock-tool-btn tool-flip" title="Flip active/scooped meat 180° top-to-bottom">
+          <span>↕</span>
+          <span>Flip 180°</span>
+        </button>
+
+        <button type="button" id="btn-flip-sideways" class="dock-tool-btn tool-side" title="Roll active/scooped meat 90° onto its side edge">
+          <span>↻</span>
+          <span>Roll Sideways 90°</span>
+        </button>
+
+        <button type="button" id="btn-add-salt" class="dock-tool-btn tool-salt" title="Shake fluted glass salt shaker over active chunk (+18% pan conductance)">
+          <span>🧂</span>
+          <span>Season Salt</span>
+        </button>
+
+        <button type="button" id="btn-dock-xray" class="dock-tool-btn tool-xray" title="Toggle translucent 3D internal thermal gradient view">
+          <span>🧊</span>
+          <span>3D X-Ray</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       THREE.JS R128 KITCHEN ISLAND, GAS STOVE, INTERACTIVE SPATULA & 7x7x7 SOLVER
+       ======================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // ======================================================================
+      // 1. PHYSICAL CONSTANTS, FOOD PRESETS & GLOBAL SIMULATION STATE
+      // ======================================================================
+      const GRID_N = 7; // 7x7x7 = 343 finite-difference nodes per meat chunk
+      const INITIAL_TEMP = 20.0;
+      const AMBIENT_TEMP = 24.0;
+      const H_PAN_BASE = 565;    // W/m²·K cast-iron interfacial conductance
+      const H_AIR_TOP = 15;      // W/m²·K top convection
+      const H_AIR_SIDE = 22;     // W/m²·K lateral edge convection
+      const H_PLATE_BOT = 24;    // W/m²·K ceramic plate contact dissipation
+      const H_PLATE_AIR = 11;    // W/m²·K still air over resting plate
+
+      // Key World Positions on the Butcher-Block Kitchen Island
+      const STOVE_POS = new THREE.Vector3(-1.35, 0.0, -0.25);
+      const PAN_POS = new THREE.Vector3(-2.12, 0.25, 0.30);     // Skillet sits on front-left gas burner grate
+      const PLATE_POS = new THREE.Vector3(2.25, 0.11, 0.25);     // Ceramic resting plate on butcher-block counter
+      const SPATULA_REST_POS = new THREE.Vector3(0.88, 0.016, 1.32); // Slotted turner resting cleanly on butcher-block counter
+      const SHAKER_REST_POS = new THREE.Vector3(-3.82, 0.0, 1.42);  // Fluted glass salt shaker on counter
+
+      const PAN_SLOTS = [
+        new THREE.Vector2(-0.52,  0.12),
+        new THREE.Vector2( 0.54, -0.08),
+        new THREE.Vector2(-0.04, -0.58),
+        new THREE.Vector2( 0.04,  0.60),
+        new THREE.Vector2(-0.46, -0.44),
+        new THREE.Vector2( 0.46,  0.44)
+      ];
+
+      const PLATE_SLOTS = [
+        new THREE.Vector2(-0.46, -0.34),
+        new THREE.Vector2( 0.46, -0.34),
+        new THREE.Vector2(-0.46,  0.38),
+        new THREE.Vector2( 0.46,  0.38),
+        new THREE.Vector2( 0.00, -0.46),
+        new THREE.Vector2( 0.00,  0.46)
+      ];
+
+      const CHUNK_PALETTE = ['#5ac8fa', '#ff9f0a', '#30d158', '#bf5af2', '#ff375f', '#64d2ff'];
+      const CHUNK_NAMES = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+      const FOOD_PRESETS = {
+        beef: {
+          name: 'Beef Steak',
+          alpha: 1.35e-7,
+          k: 0.45,
+          targetCore: 63,
+          rawRgb: [176, 44, 52],
+          midRgb: [148, 86, 76],
+          cookedRgb: [112, 74, 58],
+          searRgb: [46, 23, 13]
+        },
+        chicken: {
+          name: 'Chicken Breast',
+          alpha: 1.45e-7,
+          k: 0.48,
+          targetCore: 74,
+          rawRgb: [232, 162, 152],
+          midRgb: [228, 206, 184],
+          cookedRgb: [224, 212, 192],
+          searRgb: [134, 78, 32]
+        },
+        potato: {
+          name: 'Potato Cube',
+          alpha: 1.65e-7,
+          k: 0.56,
+          targetCore: 92,
+          rawRgb: [228, 198, 126],
+          midRgb: [236, 212, 138],
+          cookedRgb: [222, 194, 114],
+          searRgb: [138, 82, 24]
+        }
+      };
+
+      const CAMERA_PRESETS = {
+        kitchen: { pos: new THREE.Vector3(0.15, 4.45, 5.55), target: new THREE.Vector3(-0.15, 0.25, 0.15) },
+        top:     { pos: new THREE.Vector3(-2.12, 4.35, 0.35), target: new THREE.Vector3(-2.12, 0.25, 0.30) },
+        side:    { pos: new THREE.Vector3(-1.35, 2.25, 4.85), target: new THREE.Vector3(-1.35, 0.32, 0.20) },
+        plate:   { pos: new THREE.Vector3(2.25, 2.95, 3.35),  target: new THREE.Vector3(2.25, 0.15, 0.25) }
+      };
+
+      const state = {
+        foodKey: 'beef',
+        targetPanTemp: 220,
+        currentPanTemp: 220,
+        speedMultiplier: 4,
+        elapsedSeconds: 0,
+        xrayMode: false,
+        drawerOpen: false,
+        chunks: [],
+        selectedId: null,
+        nextId: 1,
+        lastHistorySample: -999,
+        camGoalPos: CAMERA_PRESETS.kitchen.pos.clone(),
+        camGoalTarget: CAMERA_PRESETS.kitchen.target.clone(),
+        camAnimating: false,
+
+        // Interactive Grab-and-Hold Slotted Spatula State + Keyboard Movement State
+        holdingSpatula: false,
+        scoopedChunkId: null,
+        spatulaTargetPos: SPATULA_REST_POS.clone(),
+        spatulaPitch: 0,
+        spatulaRoll: 0,
+        spatulaFlickCooldown: 0,
+        pointerVelX: 0,
+        pointerVelY: 0,
+        lastPointerPos: null,
+        lastPointerTime: 0,
+        keysDown: new Set(),
+
+        // Animated Salt Shaker State
+        shakerTask: null
+      };
+
+      // ======================================================================
+      // 2. THREE.JS SCENE, LIGHTING, CAMERA & RESIZE-SAFE RENDERER
+      // ======================================================================
+      const container = document.getElementById('scene-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color('#181412');
+      scene.fog = new THREE.FogExp2('#181412', 0.022);
+
+      const initW = Math.max(1, container.clientWidth || window.innerWidth || 1024);
+      const initH = Math.max(1, container.clientHeight || window.innerHeight || 768);
+
+      const camera = new THREE.PerspectiveCamera(42, initW / initH, 0.1, 80);
+      camera.position.copy(CAMERA_PRESETS.kitchen.pos);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(initW, initH);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      renderer.domElement.setAttribute('tabindex', '0');
+      renderer.domElement.style.outline = 'none';
+      container.appendChild(renderer.domElement);
+
+      // Safe OrbitControls initialization with lightweight fallback
+      let controls;
+      if (typeof THREE.OrbitControls === 'function') {
+        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.target.copy(CAMERA_PRESETS.kitchen.target);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.075;
+        controls.maxPolarAngle = Math.PI * 0.475;
+        controls.minDistance = 2.6;
+        controls.maxDistance = 15.0;
+        controls.addEventListener('start', () => {
+          state.camAnimating = false;
+        });
+      } else {
+        controls = {
+          target: CAMERA_PRESETS.kitchen.target.clone(),
+          enabled: true,
+          update: function () {
+            camera.lookAt(this.target);
+          }
+        };
+      }
+
+      // Warm Overhead Kitchen Island Lighting + Sunlit Left Window Fill
+      const hemiLight = new THREE.HemisphereLight('#fff8eb', '#3b2c20', 0.85);
+      scene.add(hemiLight);
+
+      const keyLight = new THREE.DirectionalLight('#fff5e4', 1.35);
+      keyLight.position.set(3.5, 8.2, 4.8);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.width = 2048;
+      keyLight.shadow.mapSize.height = 2048;
+      keyLight.shadow.camera.near = 1;
+      keyLight.shadow.camera.far = 22;
+      keyLight.shadow.camera.left = -6.5;
+      keyLight.shadow.camera.right = 6.5;
+      keyLight.shadow.camera.top = 5.5;
+      keyLight.shadow.camera.bottom = -5.5;
+      keyLight.shadow.bias = -0.0005;
+      scene.add(keyLight);
+
+      const windowFillLight = new THREE.DirectionalLight('#e0f2fe', 0.65);
+      windowFillLight.position.set(-7.5, 4.5, -3.5);
+      scene.add(windowFillLight);
+
+      const gasFlameLight = new THREE.PointLight('#38bdf8', 2.2, 4.2, 1.8);
+      gasFlameLight.position.set(PAN_POS.x, 0.16, PAN_POS.z);
+      scene.add(gasFlameLight);
+
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
+      const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.25);
+
+      function handleResize() {
+        const w = Math.max(1, container.clientWidth || window.innerWidth || 1024);
+        const h = Math.max(1, container.clientHeight || window.innerHeight || 768);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      }
+      window.addEventListener('resize', handleResize);
+      if (typeof ResizeObserver === 'function') {
+        new ResizeObserver(handleResize).observe(container);
+      }
+
+      // ======================================================================
+      // 3. PROCEDURAL PBR TEXTURES MAPPED FROM REFERENCE KITCHEN ASSETS
+      // ======================================================================
+      function createButcherBlockPBR() {
+        const albedoC = document.createElement('canvas');
+        const bumpC = document.createElement('canvas');
+        const roughC = document.createElement('canvas');
+        albedoC.width = bumpC.width = roughC.width = 1024;
+        albedoC.height = bumpC.height = roughC.height = 1024;
+
+        const aCtx = albedoC.getContext('2d');
+        const bCtx = bumpC.getContext('2d');
+        const rCtx = roughC.getContext('2d');
+
+        aCtx.fillStyle = '#e0b889';
+        aCtx.fillRect(0, 0, 1024, 1024);
+        bCtx.fillStyle = '#828282';
+        bCtx.fillRect(0, 0, 1024, 1024);
+        rCtx.fillStyle = '#686868';
+        rCtx.fillRect(0, 0, 1024, 1024);
+
+        const stripH = 28;
+        const woodTones = [
+          { col: '#e5bf92', rough: 96 },
+          { col: '#d6a976', rough: 112 },
+          { col: '#ebc79d', rough: 90 },
+          { col: '#cfa06b', rough: 118 },
+          { col: '#dfb686', rough: 102 },
+          { col: '#d9ae7c', rough: 108 }
+        ];
+
+        for (let row = 0; row < Math.ceil(1024 / stripH); row++) {
+          let x = 0;
+          while (x < 1024) {
+            const plankW = 128 + ((row * 79 + x * 23) % 192);
+            const tone = woodTones[(row + Math.floor(x / 85)) % woodTones.length];
+            aCtx.fillStyle = tone.col;
+            aCtx.fillRect(x, row * stripH, plankW, stripH);
+
+            rCtx.fillStyle = `rgb(${tone.rough},${tone.rough},${tone.rough})`;
+            rCtx.fillRect(x, row * stripH, plankW, stripH);
+
+            for (let g = 0; g < 12; g++) {
+              const gy = row * stripH + ((g * 6 + row * 3) % stripH);
+              aCtx.fillStyle = g % 3 === 0 ? 'rgba(145, 92, 44, 0.11)' : 'rgba(255, 240, 218, 0.12)';
+              aCtx.fillRect(x + 2, gy, plankW - 4, 1.2);
+              bCtx.fillStyle = g % 2 === 0 ? 'rgba(150,150,150,0.22)' : 'rgba(105,105,105,0.22)';
+              bCtx.fillRect(x + 2, gy, plankW - 4, 1.2);
+            }
+
+            aCtx.fillStyle = 'rgba(115, 70, 30, 0.28)';
+            aCtx.fillRect(x, row * stripH, 1.5, stripH);
+            bCtx.fillStyle = 'rgba(55, 55, 55, 0.55)';
+            bCtx.fillRect(x, row * stripH, 1.5, stripH);
+            x += plankW;
+          }
+          aCtx.fillStyle = 'rgba(115, 70, 30, 0.25)';
+          aCtx.fillRect(0, row * stripH, 1024, 1.5);
+          bCtx.fillStyle = 'rgba(60, 60, 60, 0.5)';
+          bCtx.fillRect(0, row * stripH, 1024, 1.5);
+        }
+
+        const map = new THREE.CanvasTexture(albedoC);
+        const bumpMap = new THREE.CanvasTexture(bumpC);
+        const roughnessMap = new THREE.CanvasTexture(roughC);
+        [map, bumpMap, roughnessMap].forEach(t => {
+          t.wrapS = t.wrapT = THREE.RepeatWrapping;
+          t.repeat.set(2.4, 1.6);
+        });
+        return { map, bumpMap, roughnessMap };
+      }
+
+      function createHardwoodFloorTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#7c5332';
+        ctx.fillRect(0, 0, 512, 512);
+        const tones = ['#875b37', '#6f4829', '#91633d', '#774e2e'];
+        for (let r = 0; r < 16; r++) {
+          let x = (r % 2) * -64;
+          while (x < 512) {
+            const w = 128 + ((r * 37 + x * 13) % 96);
+            ctx.fillStyle = tones[(r + Math.floor((x + 64) / 90)) % tones.length];
+            ctx.fillRect(x, r * 32, w - 1, 31);
+            ctx.fillStyle = 'rgba(42, 24, 12, 0.35)';
+            ctx.fillRect(x, r * 32, 1.5, 32);
+            ctx.fillRect(0, r * 32, 512, 1.5);
+            x += w;
+          }
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(9, 7);
+        return tex;
+      }
+
+      function createBrushedSteelPBR() {
+        const c = document.createElement('canvas');
+        const b = document.createElement('canvas');
+        c.width = b.width = 512;
+        c.height = b.height = 512;
+        const ctx = c.getContext('2d');
+        const bCtx = b.getContext('2d');
+        ctx.fillStyle = '#d4dde6';
+        ctx.fillRect(0, 0, 512, 512);
+        bCtx.fillStyle = '#808080';
+        bCtx.fillRect(0, 0, 512, 512);
+        for (let y = 0; y < 512; y++) {
+          const v = 196 + Math.floor(Math.random() * 32);
+          ctx.fillStyle = `rgb(${v},${v + 3},${v + 7})`;
+          ctx.fillRect(0, y, 512, 1);
+          const bv = 112 + Math.floor(Math.random() * 34);
+          bCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+          bCtx.fillRect(0, y, 512, 1);
+        }
+        const map = new THREE.CanvasTexture(c);
+        const bumpMap = new THREE.CanvasTexture(b);
+        map.wrapS = map.wrapT = bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+        return { map, bumpMap };
+      }
+
+      function createIronBumpTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#808080';
+        ctx.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 5200; i++) {
+          const v = 92 + Math.floor(Math.random() * 68);
+          ctx.fillStyle = `rgb(${v},${v},${v})`;
+          ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(6, 6);
+        return tex;
+      }
+
+      function createSkilletFondPBR() {
+        const c = document.createElement('canvas');
+        const r = document.createElement('canvas');
+        c.width = r.width = 512;
+        c.height = r.height = 512;
+        const ctx = c.getContext('2d');
+        const rCtx = r.getContext('2d');
+        ctx.clearRect(0, 0, 512, 512);
+        rCtx.fillStyle = '#909090';
+        rCtx.fillRect(0, 0, 512, 512);
+
+        const grad = ctx.createRadialGradient(256, 256, 24, 256, 256, 238);
+        grad.addColorStop(0, 'rgba(196, 114, 32, 0.52)');
+        grad.addColorStop(0.58, 'rgba(148, 78, 20, 0.38)');
+        grad.addColorStop(1, 'rgba(24, 18, 14, 0.0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 512, 512);
+
+        for (let i = 0; i < 520; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const rad = Math.random() * 222;
+          const x = 256 + Math.cos(ang) * rad;
+          const y = 256 + Math.sin(ang) * rad;
+          const sz = 1.5 + Math.random() * 5.2;
+          ctx.fillStyle = Math.random() > 0.38 ? 'rgba(226, 142, 46, 0.34)' : 'rgba(98, 46, 14, 0.36)';
+          ctx.beginPath();
+          ctx.arc(x, y, sz, 0, Math.PI * 2);
+          ctx.fill();
+
+          rCtx.fillStyle = 'rgba(28, 28, 28, 0.55)';
+          rCtx.beginPath();
+          rCtx.arc(x, y, sz * 1.3, 0, Math.PI * 2);
+          rCtx.fill();
+        }
+        return {
+          map: new THREE.CanvasTexture(c),
+          roughnessMap: new THREE.CanvasTexture(r)
+        };
+      }
+
+      function createWovenBasketTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#dec99b';
+        ctx.fillRect(0, 0, 256, 256);
+        for (let y = 0; y < 256; y += 16) {
+          for (let x = 0; x < 256; x += 16) {
+            const alt = ((x + y) / 16) % 2 === 0;
+            ctx.fillStyle = alt ? '#ede0be' : '#bfa16b';
+            ctx.fillRect(x + 1, y + 1, 14, 14);
+            ctx.fillStyle = 'rgba(92, 72, 38, 0.32)';
+            ctx.fillRect(x, y, 16, 1.5);
+          }
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(4, 2);
+        return tex;
+      }
+
+      function createPepperFillTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#3b3228';
+        ctx.fillRect(0, 0, 256, 256);
+        const cols = ['#1c1814', '#5c4d3c', '#9c866b', '#29221b', '#b59e82'];
+        for (let i = 0; i < 2800; i++) {
+          ctx.fillStyle = cols[i % cols.length];
+          ctx.fillRect(Math.random() * 256, Math.random() * 256, 2.6, 2.6);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      function createFlutedGlassBumpTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        const flutes = 18;
+        for (let x = 0; x < 256; x++) {
+          const wave = 0.5 + 0.5 * Math.cos((x / 256) * Math.PI * 2 * flutes);
+          const v = Math.round(90 + wave * 155);
+          ctx.fillStyle = `rgb(${v},${v},${v})`;
+          ctx.fillRect(x, 0, 1, 256);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      // ======================================================================
+      // 4. BUILD KITCHEN ISLAND, GAS STOVE, BASKET, SKILLET, PLATE & ROOM
+      // ======================================================================
+      const islandGroup = new THREE.Group();
+      scene.add(islandGroup);
+
+      const butcherPBR = createButcherBlockPBR();
+      const butcherTopMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(11.6, 0.24, 6.8),
+        new THREE.MeshPhysicalMaterial({
+          map: butcherPBR.map,
+          bumpMap: butcherPBR.bumpMap,
+          bumpScale: 0.006,
+          roughnessMap: butcherPBR.roughnessMap,
+          roughness: 0.42,
+          metalness: 0.02,
+          clearcoat: 0.36,
+          clearcoatRoughness: 0.32
+        })
+      );
+      butcherTopMesh.position.set(-0.4, -0.12, 0.0);
+      butcherTopMesh.receiveShadow = true;
+      islandGroup.add(butcherTopMesh);
+
+      // Dark Espresso Shaker Cabinetry Base
+      const espressoMat = new THREE.MeshStandardMaterial({ color: '#1b1615', roughness: 0.55, metalness: 0.08 });
+      const cabinetBody = new THREE.Mesh(new THREE.BoxGeometry(11.1, 2.6, 6.2), espressoMat);
+      cabinetBody.position.set(-0.4, -1.54, 0.0);
+      islandGroup.add(cabinetBody);
+
+      const steelPBR = createBrushedSteelPBR();
+      const brushedSteelMat = new THREE.MeshStandardMaterial({
+        map: steelPBR.map,
+        bumpMap: steelPBR.bumpMap,
+        bumpScale: 0.004,
+        color: '#dde4ec',
+        roughness: 0.28,
+        metalness: 0.85
+      });
+
+      // Built-In Stainless-Steel Microwave/Oven on Left End of Island
+      const microFrame = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.15, 2.15), brushedSteelMat);
+      microFrame.position.set(-5.96, -0.92, 0.45);
+      islandGroup.add(microFrame);
+      const microGlass = new THREE.Mesh(
+        new THREE.BoxGeometry(0.16, 0.82, 1.38),
+        new THREE.MeshPhysicalMaterial({ color: '#0f172a', roughness: 0.12, metalness: 0.2, clearcoat: 0.9 })
+      );
+      microGlass.position.set(-5.97, -0.92, 0.22);
+      islandGroup.add(microGlass);
+
+      // Shaker Cabinet Door Panels & Round Metal Knobs
+      const panelMat = new THREE.MeshStandardMaterial({ color: '#241d1b', roughness: 0.5, metalness: 0.1 });
+      const knobMetalMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.25, metalness: 0.85 });
+      [-3.5, -0.4, 2.7].forEach(px => {
+        const drawerPanel = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.44, 0.05), panelMat);
+        drawerPanel.position.set(px, -0.58, 3.12);
+        islandGroup.add(drawerPanel);
+
+        const pull = new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 12), knobMetalMat);
+        pull.position.set(px, -0.58, 3.17);
+        islandGroup.add(pull);
+
+        const doorPanel = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.55, 0.05), panelMat);
+        doorPanel.position.set(px, -1.72, 3.12);
+        islandGroup.add(doorPanel);
+      });
+
+      // Oak Hardwood Floor & Sunlit Kitchen Room Backdrop
+      const roomFloor = new THREE.Mesh(
+        new THREE.PlaneGeometry(36, 28),
+        new THREE.MeshStandardMaterial({ map: createHardwoodFloorTexture(), roughness: 0.52, metalness: 0.04 })
+      );
+      roomFloor.rotation.x = -Math.PI / 2;
+      roomFloor.position.y = -2.84;
+      scene.add(roomFloor);
+
+      const backWall = new THREE.Mesh(
+        new THREE.PlaneGeometry(36, 14),
+        new THREE.MeshStandardMaterial({ color: '#d6ccb8', roughness: 0.85 })
+      );
+      backWall.position.set(0, 4.1, -9.5);
+      scene.add(backWall);
+
+      const windowGlow = new THREE.Mesh(
+        new THREE.PlaneGeometry(4.4, 6.2),
+        new THREE.MeshBasicMaterial({ color: '#fffbeb' })
+      );
+      windowGlow.position.set(-7.2, 3.2, -9.42);
+      scene.add(windowGlow);
+
+      // B) Built-In Brushed Stainless-Steel 4-Burner Gas Cooktop
+      const stoveGroup = new THREE.Group();
+      stoveGroup.position.copy(STOVE_POS);
+      scene.add(stoveGroup);
+
+      const cooktopDeck = new THREE.Mesh(new THREE.BoxGeometry(3.85, 0.045, 3.15), brushedSteelMat);
+      cooktopDeck.position.y = 0.022;
+      cooktopDeck.receiveShadow = true;
+      stoveGroup.add(cooktopDeck);
+
+      const ironBump = createIronBumpTexture();
+      const grateIronMat = new THREE.MeshStandardMaterial({
+        color: '#1b1d21',
+        bumpMap: ironBump,
+        bumpScale: 0.008,
+        roughness: 0.62,
+        metalness: 0.72
+      });
+
+      const burnerOffsets = [
+        new THREE.Vector2(-0.77,  0.55), // Front-left (under cast-iron skillet)
+        new THREE.Vector2( 0.77,  0.55), // Front-right
+        new THREE.Vector2(-0.77, -0.58), // Rear-left
+        new THREE.Vector2( 0.77, -0.58)  // Rear-right
+      ];
+
+      burnerOffsets.forEach(off => {
+        // Burner base & matte black burner cap
+        const burnerBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.06, 24), brushedSteelMat);
+        burnerBase.position.set(off.x, 0.06, off.y);
+        stoveGroup.add(burnerBase);
+
+        const burnerCap = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.028, 24), grateIronMat);
+        burnerCap.position.set(off.x, 0.102, off.y);
+        stoveGroup.add(burnerCap);
+
+        // Cast-iron spider grate ring + 4 radial prongs
+        const grateRing = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.026, 10, 28), grateIronMat);
+        grateRing.rotation.x = Math.PI / 2;
+        grateRing.position.set(off.x, 0.155, off.y);
+        grateRing.castShadow = true;
+        stoveGroup.add(grateRing);
+
+        for (let p = 0; p < 4; p++) {
+          const ang = (p * Math.PI) / 2 + Math.PI / 4;
+          const prong = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.042, 0.036), grateIronMat);
+          prong.position.set(off.x + Math.cos(ang) * 0.44, 0.155, off.y + Math.sin(ang) * 0.44);
+          prong.rotation.y = -ang;
+          prong.castShadow = true;
+          stoveGroup.add(prong);
+        }
+      });
+
+      // 4 Front Rotating Gas Cooktop Control Knobs
+      const stoveKnobs = [];
+      [-1.25, -0.45, 0.45, 1.25].forEach((kx, idx) => {
+        const knobGroup = new THREE.Group();
+        knobGroup.position.set(kx, 0.065, 1.36);
+
+        const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.125, 0.022, 20), brushedSteelMat);
+        knobGroup.add(bezel);
+
+        const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.095, 0.068, 20), grateIronMat);
+        dial.position.y = 0.042;
+        knobGroup.add(dial);
+
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.078, 0.165), grateIronMat);
+        fin.position.y = 0.048;
+        knobGroup.add(fin);
+
+        const indicator = new THREE.Mesh(
+          new THREE.BoxGeometry(0.012, 0.012, 0.045),
+          new THREE.MeshBasicMaterial({ color: idx === 0 ? '#ff453a' : '#e2e8f0' })
+        );
+        indicator.position.set(0, 0.088, -0.045);
+        knobGroup.add(indicator);
+
+        stoveGroup.add(knobGroup);
+        stoveKnobs.push(knobGroup);
+      });
+
+      // Animated Blue-Amber Gas Burner Flame Ring under Skillet (Front-Left Burner)
+      const flameGroup = new THREE.Group();
+      flameGroup.position.set(PAN_POS.x, 0.11, PAN_POS.z);
+      scene.add(flameGroup);
+
+      const flameCones = [];
+      const blueFlameMat = new THREE.MeshBasicMaterial({
+        color: '#38bdf8',
+        transparent: true,
+        opacity: 0.85
+      });
+      const tipFlameMat = new THREE.MeshBasicMaterial({
+        color: '#fb923c',
+        transparent: true,
+        opacity: 0.72
+      });
+
+      for (let f = 0; f < 18; f++) {
+        const ang = (f / 18) * Math.PI * 2;
+        const unit = new THREE.Group();
+        unit.position.set(Math.cos(ang) * 0.27, 0, Math.sin(ang) * 0.27);
+        unit.rotation.y = -ang;
+        unit.rotation.z = -0.35;
+
+        const inner = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.11, 8), blueFlameMat);
+        inner.position.y = 0.05;
+        unit.add(inner);
+
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.07, 8), tipFlameMat);
+        tip.position.y = 0.095;
+        unit.add(tip);
+
+        flameGroup.add(unit);
+        flameCones.push({ unit, phase: f * 0.45 });
+      }
+
+      // C) Woven Bamboo Basket of Cherry Tomatoes & Green Beans behind Stove
+      const basketGroup = new THREE.Group();
+      basketGroup.position.set(-2.35, 0.0, -2.25);
+      scene.add(basketGroup);
+
+      const basketMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.58, 0.42, 0.34, 24, 1, true),
+        new THREE.MeshStandardMaterial({
+          map: createWovenBasketTexture(),
+          roughness: 0.78,
+          side: THREE.DoubleSide
+        })
+      );
+      basketMesh.position.y = 0.17;
+      basketMesh.castShadow = true;
+      basketGroup.add(basketMesh);
+
+      const tomatoMat = new THREE.MeshPhysicalMaterial({
+        color: '#dc2626',
+        roughness: 0.14,
+        clearcoat: 0.9
+      });
+      for (let t = 0; t < 14; t++) {
+        const ang = (t * 2.399) % (Math.PI * 2);
+        const rad = 0.08 + ((t * 0.03) % 0.32);
+        const tom = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 12), tomatoMat);
+        tom.position.set(Math.cos(ang) * rad - 0.06, 0.26 + (t % 3) * 0.045, Math.sin(ang) * rad + 0.05);
+        tom.castShadow = true;
+        basketGroup.add(tom);
+      }
+
+      const beanMat = new THREE.MeshStandardMaterial({ color: '#16a34a', roughness: 0.35 });
+      for (let gb = 0; gb < 14; gb++) {
+        const bean = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.42, 8), beanMat);
+        bean.position.set(0.14 + (gb % 4) * 0.05, 0.31 + (gb % 3) * 0.03, -0.14 + (gb % 5) * 0.05);
+        bean.rotation.set(0.5 + (gb % 3) * 0.2, gb * 0.4, 1.15);
+        basketGroup.add(bean);
+      }
+
+      // D) Seasoned Cast-Iron Skillet with Dual Pour Spouts & Caramelized Fond
+      const skilletGroup = new THREE.Group();
+      skilletGroup.position.copy(PAN_POS);
+      scene.add(skilletGroup);
+
+      const castIronMat = new THREE.MeshStandardMaterial({
+        color: '#17191d',
+        bumpMap: ironBump,
+        bumpScale: 0.01,
+        roughness: 0.46,
+        metalness: 0.78
+      });
+
+      const panBase = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.34, 0.085, 48), castIronMat);
+      panBase.position.y = 0.042;
+      panBase.castShadow = true;
+      panBase.receiveShadow = true;
+      skilletGroup.add(panBase);
+
+      const panWall = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.56, 1.42, 0.34, 48, 1, true),
+        new THREE.MeshStandardMaterial({
+          color: '#17191d',
+          bumpMap: ironBump,
+          bumpScale: 0.01,
+          roughness: 0.48,
+          metalness: 0.78,
+          side: THREE.DoubleSide
+        })
+      );
+      panWall.position.y = 0.21;
+      panWall.castShadow = true;
+      skilletGroup.add(panWall);
+
+      const panRim = new THREE.Mesh(new THREE.TorusGeometry(1.56, 0.038, 12, 48), castIronMat);
+      panRim.rotation.x = Math.PI / 2;
+      panRim.position.y = 0.38;
+      skilletGroup.add(panRim);
+
+      // Cast-iron skillet handle extending toward front-left
+      const panHandle = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.065, 1.38), castIronMat);
+      panHandle.position.set(-0.92, 0.34, 1.85);
+      panHandle.rotation.y = -0.45;
+      panHandle.rotation.x = -0.08;
+      panHandle.castShadow = true;
+      skilletGroup.add(panHandle);
+
+      // Shimmering Oil & Golden-Brown Caramelized Fond Layer + 3D Sizzling Oil Bubbles on Pan Floor
+      const fondPBR = createSkilletFondPBR();
+      const fondDisc = new THREE.Mesh(
+        new THREE.CircleGeometry(1.32, 48),
+        new THREE.MeshPhysicalMaterial({
+          map: fondPBR.map,
+          roughnessMap: fondPBR.roughnessMap,
+          transparent: true,
+          opacity: 0.92,
+          roughness: 0.14,
+          metalness: 0.08,
+          clearcoat: 1.0
+        })
+      );
+      fondDisc.rotation.x = -Math.PI / 2;
+      fondDisc.position.y = 0.088;
+      fondDisc.receiveShadow = true;
+      skilletGroup.add(fondDisc);
+
+      // 3D Glistening Oil Droplets across the Cast-Iron Skillet Floor
+      const oilBubbleMeshes = [];
+      const oilDropMat = new THREE.MeshPhysicalMaterial({
+        color: '#b45309',
+        roughness: 0.06,
+        metalness: 0.05,
+        clearcoat: 1.0,
+        transparent: true,
+        opacity: 0.82
+      });
+      for (let b = 0; b < 36; b++) {
+        const ang = (b * 2.39996) % (Math.PI * 2);
+        const rad = 0.18 + ((b * 0.19) % 1.04);
+        const drop = new THREE.Mesh(new THREE.SphereGeometry(0.018 + (b % 3) * 0.008, 10, 8), oilDropMat);
+        drop.scale.set(1.2, 0.35, 1.2);
+        drop.position.set(Math.cos(ang) * rad, 0.091, Math.sin(ang) * rad);
+        skilletGroup.add(drop);
+        oilBubbleMeshes.push({ mesh: drop, phase: b * 0.7, baseScale: 0.9 + (b % 3) * 0.25 });
+      }
+
+      // E) White Ceramic Resting Plate on Right Side of Butcher-Block Island
+      const plateGroup = new THREE.Group();
+      plateGroup.position.copy(PLATE_POS);
+      scene.add(plateGroup);
+
+      const ceramicMat = new THREE.MeshPhysicalMaterial({
+        color: '#f8fafc',
+        roughness: 0.16,
+        metalness: 0.02,
+        clearcoat: 0.85,
+        clearcoatRoughness: 0.12
+      });
+
+      const plateBase = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.18, 0.08, 48), ceramicMat);
+      plateBase.position.y = -0.04;
+      plateBase.castShadow = true;
+      plateBase.receiveShadow = true;
+      plateGroup.add(plateBase);
+
+      const plateLip = new THREE.Mesh(new THREE.TorusGeometry(1.42, 0.045, 12, 48), ceramicMat);
+      plateLip.rotation.x = Math.PI / 2;
+      plateLip.position.y = 0.01;
+      plateGroup.add(plateLip);
+
+      // ======================================================================
+      // 5. INTERACTIVE 5-SLOT TURNER SPATULA (MATCHING REFERENCE ASSET)
+      // ======================================================================
+      const spatulaGroup = new THREE.Group();
+      spatulaGroup.position.copy(SPATULA_REST_POS);
+      scene.add(spatulaGroup);
+
+      const blackTurnerMat = new THREE.MeshStandardMaterial({
+        color: '#181a1f',
+        roughness: 0.36,
+        metalness: 0.18
+      });
+
+      const turnerSteelMat = new THREE.MeshStandardMaterial({
+        color: '#d8e0e8',
+        roughness: 0.22,
+        metalness: 0.88
+      });
+
+      // Slotted Turner Blade Head (beveled front scoop edge + 5 open slots, bottom flush at y = 0)
+      const bladeHeadGroup = new THREE.Group();
+      spatulaGroup.add(bladeHeadGroup);
+
+      const frontLip = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.014, 0.12), blackTurnerMat);
+      frontLip.position.set(0, 0.011, -0.36);
+      frontLip.rotation.x = 0.04;
+      frontLip.castShadow = true;
+      bladeHeadGroup.add(frontLip);
+
+      const rearBridge = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.018, 0.14), blackTurnerMat);
+      rearBridge.position.set(0, 0.016, 0.24);
+      rearBridge.castShadow = true;
+      bladeHeadGroup.add(rearBridge);
+
+      // 6 longitudinal tines creating 5 open turner slots
+      for (let t = 0; t < 6; t++) {
+        const tx = -0.275 + t * 0.11;
+        const tine = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.016, 0.56), blackTurnerMat);
+        tine.position.set(tx, 0.013, -0.05);
+        tine.castShadow = true;
+        bladeHeadGroup.add(tine);
+      }
+
+      // Angled Brushed Stainless-Steel Neck Shaft
+      const steelNeck = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.022, 0.62), turnerSteelMat);
+      steelNeck.position.set(0, 0.11, 0.58);
+      steelNeck.rotation.x = -0.30;
+      steelNeck.castShadow = true;
+      spatulaGroup.add(steelNeck);
+
+      // Ergonomic Contoured Matte-Black Handle with Hanging Eyelet Hole
+      const gripMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.068, 0.94, 18), blackTurnerMat);
+      gripMesh.rotation.x = Math.PI / 2 + 0.26;
+      gripMesh.position.set(0, 0.32, 1.32);
+      gripMesh.castShadow = true;
+      spatulaGroup.add(gripMesh);
+
+      const eyeletRing = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.014, 10, 20), blackTurnerMat);
+      eyeletRing.rotation.x = Math.PI / 2 + 0.26;
+      eyeletRing.position.set(0, 0.44, 1.79);
+      spatulaGroup.add(eyeletRing);
+
+      // Invisible generous hit-box collider so clicking the spatula in 3D is effortless
+      const spatulaHitBox = new THREE.Mesh(
+        new THREE.BoxGeometry(0.95, 0.65, 2.35),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      spatulaHitBox.position.set(0, 0.2, 0.65);
+      spatulaHitBox.userData.isSpatula = true;
+      spatulaGroup.add(spatulaHitBox);
+
+      // ======================================================================
+      // 6. FLUTED VERTICAL-RIBBED SALT SHAKER & FACETED SQUARE PEPPER SHAKER
+      // ======================================================================
+      const flutedBumpTex = createFlutedGlassBumpTexture();
+      const pepperFillTex = createPepperFillTexture();
+
+      function buildDinerShaker(isSalt) {
+        const grp = new THREE.Group();
+
+        if (isSalt) {
+          const fillMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.88 });
+          const fillMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.195, 0.39, 24), fillMat);
+          fillMesh.position.y = 0.21;
+          grp.add(fillMesh);
+
+          const flutedGlassMat = new THREE.MeshPhysicalMaterial({
+            color: '#e0f2fe',
+            bumpMap: flutedBumpTex,
+            bumpScale: 0.018,
+            transparent: true,
+            opacity: 0.46,
+            roughness: 0.07,
+            metalness: 0.02,
+            clearcoat: 1.0
+          });
+          const glassBody = new THREE.Mesh(new THREE.CylinderGeometry(0.212, 0.232, 0.56, 24), flutedGlassMat);
+          glassBody.position.y = 0.28;
+          glassBody.castShadow = true;
+          grp.add(glassBody);
+        } else {
+          const pepperMat = new THREE.MeshStandardMaterial({ map: pepperFillTex, roughness: 0.92 });
+          const pepperFill = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.42, 0.31), pepperMat);
+          pepperFill.position.y = 0.22;
+          grp.add(pepperFill);
+
+          const squareGlassMat = new THREE.MeshPhysicalMaterial({
+            color: '#e0f2fe',
+            transparent: true,
+            opacity: 0.44,
+            roughness: 0.06,
+            metalness: 0.02,
+            clearcoat: 1.0
+          });
+          const squareBody = new THREE.Mesh(new THREE.BoxGeometry(0.37, 0.54, 0.37), squareGlassMat);
+          squareBody.position.y = 0.27;
+          squareBody.castShadow = true;
+          grp.add(squareBody);
+        }
+
+        const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.205, 0.085, 24), turnerSteelMat);
+        collar.position.y = 0.58;
+        grp.add(collar);
+
+        const dome = new THREE.Mesh(
+          new THREE.SphereGeometry(0.202, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.5),
+          turnerSteelMat
+        );
+        dome.position.y = 0.62;
+        grp.add(dome);
+
+        const holeMat = new THREE.MeshBasicMaterial({ color: '#1e293b' });
+        for (let h = 0; h < 11; h++) {
+          const r = h === 0 ? 0 : (h < 5 ? 0.062 : 0.115);
+          const a = (h / 10) * Math.PI * 2;
+          const dot = new THREE.Mesh(new THREE.CircleGeometry(0.011, 8), holeMat);
+          dot.rotation.x = -Math.PI / 2;
+          dot.position.set(Math.cos(a) * r, 0.824, Math.sin(a) * r);
+          grp.add(dot);
+        }
+
+        return grp;
+      }
+
+      const saltShakerGroup = buildDinerShaker(true);
+      saltShakerGroup.position.copy(SHAKER_REST_POS);
+      scene.add(saltShakerGroup);
+
+      const saltHitBox = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.32, 0.32, 0.95, 14),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      saltHitBox.position.y = 0.45;
+      saltHitBox.userData.isSaltShaker = true;
+      saltShakerGroup.add(saltHitBox);
+
+      const pepperShakerGroup = buildDinerShaker(false);
+      pepperShakerGroup.position.set(SHAKER_REST_POS.x - 0.58, 0.0, SHAKER_REST_POS.z - 0.24);
+      pepperShakerGroup.rotation.y = 0.28;
+      scene.add(pepperShakerGroup);
+
+      // ======================================================================
+      // 7. SCULPTED 3D MEAT CHUNKS, 6-FACE SEAR TEXTURES & 7x7x7 HEAT SOLVER
+      // ======================================================================
+      function lerpRgb(c1, c2, t) {
+        const u = Math.max(0, Math.min(1, t));
+        return [
+          Math.round(c1[0] + (c2[0] - c1[0]) * u),
+          Math.round(c1[1] + (c2[1] - c1[1]) * u),
+          Math.round(c1[2] + (c2[2] - c1[2]) * u)
+        ];
+      }
+
+      function tempToThermalRgb(temp) {
+        const t = Math.max(0, Math.min(1, (temp - 20) / 165));
+        if (t < 0.25) return lerpRgb([29, 78, 216], [6, 182, 212], t / 0.25);
+        if (t < 0.55) return lerpRgb([6, 182, 212], [234, 179, 8], (t - 0.25) / 0.30);
+        if (t < 0.80) return lerpRgb([234, 179, 8], [249, 115, 22], (t - 0.55) / 0.25);
+        return lerpRgb([249, 115, 22], [239, 68, 68], (t - 0.80) / 0.20);
+      }
+
+      function computeFoodRgb(preset, temp, sear) {
+        let base;
+        if (temp < 52) {
+          base = lerpRgb(preset.rawRgb, preset.midRgb, (temp - 20) / 32);
+        } else if (temp < 78) {
+          base = lerpRgb(preset.midRgb, preset.cookedRgb, (temp - 52) / 26);
+        } else {
+          base = preset.cookedRgb;
+        }
+        return lerpRgb(base, preset.searRgb, Math.min(1, sear));
+      }
+
+      function getSlotWorldPos(location, slotIdx) {
+        if (location === 'pan') {
+          const s = PAN_SLOTS[slotIdx % PAN_SLOTS.length];
+          return new THREE.Vector3(PAN_POS.x + s.x, PAN_POS.y + 0.088, PAN_POS.z + s.y);
+        }
+        const s = PLATE_SLOTS[slotIdx % PLATE_SLOTS.length];
+        return new THREE.Vector3(PLATE_POS.x + s.x, PLATE_POS.y + 0.005, PLATE_POS.z + s.y);
+      }
+
+      function createSculptedMeatGeometry(w, h, d, seed) {
+        const geo = new THREE.BoxGeometry(w, h, d, 8, 6, 8);
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          let x = pos.getX(i);
+          let y = pos.getY(i);
+          let z = pos.getZ(i);
+          const nx = x / (w * 0.5);
+          const ny = y / (h * 0.5);
+          const nz = z / (d * 0.5);
+          // Organic rounded corners + butcher-cut muscle grain undulation
+          const cornerSoft = 1 - 0.11 * (nx * nx * ny * ny + ny * ny * nz * nz + nx * nx * nz * nz);
+          const organic = 1 + 0.045 * Math.sin(nx * 3.1 + seed) * Math.cos(nz * 2.7 - seed);
+          pos.setXYZ(i, x * cornerSoft * organic, y * cornerSoft, z * cornerSoft * organic);
+        }
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      function createChunkLabelSprite(label, sizeCm, colorHex) {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 64;
+        const ctx = c.getContext('2d');
+        const tex = new THREE.CanvasTexture(c);
+        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+        const sprite = new THREE.Sprite(mat);
+        sprite.scale.set(0.95, 0.24, 1);
+
+        function redraw(coreTemp, loc) {
+          ctx.clearRect(0, 0, 256, 64);
+          ctx.fillStyle = 'rgba(15, 19, 28, 0.84)';
+          ctx.beginPath();
+          ctx.roundRect(8, 8, 240, 48, 16);
+          ctx.fill();
+          ctx.strokeStyle = colorHex;
+          ctx.lineWidth = 3;
+          ctx.stroke();
+
+          ctx.fillStyle = colorHex;
+          ctx.beginPath();
+          ctx.arc(32, 32, 8, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = '600 18px -apple-system, BlinkMacSystemFont, sans-serif';
+          ctx.textBaseline = 'middle';
+          const tag = loc === 'plate' ? 'Plate' : `${sizeCm.toFixed(1)}cm`;
+          ctx.fillText(`${label} · ${tag} · ${Math.round(coreTemp)}°C`, 48, 33);
+          tex.needsUpdate = true;
+        }
+
+        redraw(INITIAL_TEMP, 'pan');
+        sprite.userData.redraw = redraw;
+        return sprite;
+      }
+
+      function createChunkEntity(sizeCm, slotIdx) {
+        const idx = state.nextId++;
+        const label = CHUNK_NAMES[(idx - 1) % CHUNK_NAMES.length];
+        const color = CHUNK_PALETTE[(idx - 1) % CHUNK_PALETTE.length];
+        const totalNodes = GRID_N * GRID_N * GRID_N;
+        const grid = new Float32Array(totalNodes);
+        grid.fill(INITIAL_TEMP);
+
+        const faceCanvases = [];
+        const faceTextures = [];
+        const faceMaterials = [];
+
+        for (let f = 0; f < 6; f++) {
+          const c = document.createElement('canvas');
+          c.width = 96;
+          c.height = 96;
+          const tex = new THREE.CanvasTexture(c);
+          const mat = new THREE.MeshPhysicalMaterial({
+            map: tex,
+            roughness: 0.42,
+            metalness: 0.04,
+            clearcoat: 0.28,
+            clearcoatRoughness: 0.35
+          });
+          faceCanvases.push(c);
+          faceTextures.push(tex);
+          faceMaterials.push(mat);
+        }
+
+        const chunk = {
+          id: idx,
+          label,
+          color,
+          sizeCm,
+          slotIdx,
+          location: 'pan', // 'pan' or 'plate'
+          grid,
+          nextGrid: new Float32Array(totalNodes),
+          faceSear: [0, 0, 0, 0, 0, 0], // +X, -X, +Y, -Y, +Z, -Z
+          faceSalt: [0, 0, 0, 0, 0, 0],
+          moisture: 1.0,
+          platedCoreTemp: null,
+          peakPostPlateTemp: null,
+          history: [],
+          orientationQuat: new THREE.Quaternion(),
+          flipAnim: null,
+          basePos: getSlotWorldPos('pan', slotIdx),
+          faceCanvases,
+          faceTextures,
+          faceMaterials,
+          mesh: null,
+          labelSprite: null
+        };
+
+        buildChunkMesh(chunk);
+        updateChunkTextures(chunk);
+        return chunk;
+      }
+
+      function getChunkWorldDims(sizeCm) {
+        const h = (sizeCm / 4.0) * 0.48 + 0.08;
+        const w = Math.max(0.32, h * 1.18);
+        return { w, h, d: w };
+      }
+
+      function getChunkEffectiveHalfHeight(chunk) {
+        const dims = getChunkWorldDims(chunk.sizeCm);
+        const localExtents = [
+          new THREE.Vector3(dims.w * 0.5, 0, 0),
+          new THREE.Vector3(0, dims.h * 0.5, 0),
+          new THREE.Vector3(0, 0, dims.d * 0.5)
+        ];
+        let maxY = 0;
+        for (const v of localExtents) {
+          v.applyQuaternion(chunk.orientationQuat);
+          maxY = Math.max(maxY, Math.abs(v.y));
+        }
+        return maxY;
+      }
+
+      function buildChunkMesh(chunk) {
+        if (chunk.mesh) {
+          scene.remove(chunk.mesh);
+          chunk.mesh.geometry.dispose();
+        }
+        if (chunk.labelSprite) {
+          scene.remove(chunk.labelSprite);
+        }
+
+        const dims = getChunkWorldDims(chunk.sizeCm);
+        const geo = createSculptedMeatGeometry(dims.w, dims.h, dims.d, chunk.id * 1.7);
+        const mesh = new THREE.Mesh(geo, chunk.faceMaterials);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.userData.chunkId = chunk.id;
+        mesh.quaternion.copy(chunk.orientationQuat);
+        scene.add(mesh);
+        chunk.mesh = mesh;
+
+        const sprite = createChunkLabelSprite(chunk.label, chunk.sizeCm, chunk.color);
+        scene.add(sprite);
+        chunk.labelSprite = sprite;
+
+        positionChunkAtRest(chunk);
+      }
+
+      function positionChunkAtRest(chunk) {
+        const slotWorld = getSlotWorldPos(chunk.location, chunk.slotIdx);
+        const halfH = getChunkEffectiveHalfHeight(chunk);
+        chunk.basePos.set(slotWorld.x, slotWorld.y + halfH, slotWorld.z);
+        if (chunk.mesh) {
+          chunk.mesh.position.copy(chunk.basePos);
+        }
+        if (chunk.labelSprite) {
+          chunk.labelSprite.position.set(chunk.basePos.x, chunk.basePos.y + halfH + 0.22, chunk.basePos.z);
+        }
+      }
+
+      // Map 3D grid (ix, iy, iz) onto the 6 local faces (+X, -X, +Y, -Y, +Z, -Z)
+      function sampleFaceNodeTemp(chunk, fIdx, u, v) {
+        const N = GRID_N;
+        const i = Math.min(N - 1, Math.max(0, Math.floor(u * N)));
+        const j = Math.min(N - 1, Math.max(0, Math.floor(v * N)));
+        let ix = 0, iy = 0, iz = 0;
+        if (fIdx === 0) { ix = N - 1; iy = N - 1 - j; iz = N - 1 - i; }
+        else if (fIdx === 1) { ix = 0; iy = N - 1 - j; iz = i; }
+        else if (fIdx === 2) { ix = i; iy = N - 1; iz = j; }
+        else if (fIdx === 3) { ix = i; iy = 0; iz = N - 1 - j; }
+        else if (fIdx === 4) { ix = i; iy = N - 1 - j; iz = N - 1; }
+        else { ix = N - 1 - i; iy = N - 1 - j; iz = 0; }
+        return chunk.grid[(ix * N + iy) * N + iz];
+      }
+
+      function updateChunkTextures(chunk) {
+        const preset = FOOD_PRESETS[state.foodKey];
+        const W = 96;
+        const H = 96;
+
+        for (let fIdx = 0; fIdx < 6; fIdx++) {
+          const canvas = chunk.faceCanvases[fIdx];
+          const ctx = canvas.getContext('2d');
+          const mat = chunk.faceMaterials[fIdx];
+          const sear = chunk.faceSear[fIdx];
+          const salt = chunk.faceSalt[fIdx];
+
+          if (state.xrayMode) {
+            // Render internal volumetric thermal gradient slice
+            for (let gx = 0; gx < GRID_N; gx++) {
+              for (let gy = 0; gy < GRID_N; gy++) {
+                const temp = sampleFaceNodeTemp(chunk, fIdx, (gx + 0.5) / GRID_N, (gy + 0.5) / GRID_N);
+                const rgb = tempToThermalRgb(temp);
+                ctx.fillStyle = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+                ctx.fillRect(
+                  Math.floor((gx / GRID_N) * W),
+                  Math.floor((gy / GRID_N) * H),
+                  Math.ceil(W / GRID_N) + 1,
+                  Math.ceil(H / GRID_N) + 1
+                );
+              }
+            }
+            mat.transparent = true;
+            mat.opacity = 0.86;
+            mat.emissive.set('#0f172a');
+          } else {
+            mat.transparent = false;
+            mat.opacity = 1.0;
+            mat.emissive.set('#000000');
+
+            // Render 7x7 temperature-driven food surface + marbling + cracked pepper, herbs & salt crystals
+            for (let gx = 0; gx < GRID_N; gx++) {
+              for (let gy = 0; gy < GRID_N; gy++) {
+                const temp = sampleFaceNodeTemp(chunk, fIdx, (gx + 0.5) / GRID_N, (gy + 0.5) / GRID_N);
+                const rgb = computeFoodRgb(preset, temp, sear);
+                ctx.fillStyle = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+                ctx.fillRect(
+                  Math.floor((gx / GRID_N) * W),
+                  Math.floor((gy / GRID_N) * H),
+                  Math.ceil(W / GRID_N) + 1,
+                  Math.ceil(H / GRID_N) + 1
+                );
+              }
+            }
+
+            // Intramuscular fat marbling / grain streaks
+            ctx.strokeStyle = state.foodKey === 'beef'
+              ? `rgba(248, 224, 218, ${0.26 * (1 - sear * 0.7)})`
+              : `rgba(255, 250, 235, ${0.18 * (1 - sear * 0.6)})`;
+            ctx.lineWidth = 2.2;
+            for (let m = 0; m < 7; m++) {
+              ctx.beginPath();
+              const y0 = ((m * 17 + fIdx * 11) % 82) + 7;
+              ctx.moveTo(4, y0);
+              ctx.bezierCurveTo(32, y0 - 8, 64, y0 + 9, 92, y0 - 3);
+              ctx.stroke();
+            }
+
+            // Cracked black pepper & chopped green herb garnish
+            for (let p = 0; p < 30; p++) {
+              const px = ((p * 41 + fIdx * 29) % 93) / 93 * (W - 10) + 5;
+              const py = ((p * 71 + fIdx * 13) % 91) / 91 * (H - 10) + 5;
+              if (p % 5 === 0) {
+                ctx.fillStyle = 'rgba(34, 118, 42, 0.82)';
+                ctx.beginPath();
+                ctx.ellipse(px, py, 3.6, 2.0, (p * 0.7) % Math.PI, 0, Math.PI * 2);
+                ctx.fill();
+              } else {
+                ctx.fillStyle = p % 2 === 0 ? 'rgba(20, 16, 13, 0.76)' : 'rgba(68, 52, 38, 0.65)';
+                ctx.fillRect(px, py, 2.5, 2.5);
+              }
+            }
+
+            // Visible white salt crystals deposited when user shakes the salt shaker
+            if (salt > 0.02) {
+              const crystalCount = Math.round(salt * 65);
+              ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+              for (let s = 0; s < crystalCount; s++) {
+                const sx = ((s * 53 + fIdx * 19) % 97) / 97 * (W - 8) + 4;
+                const sy = ((s * 37 + fIdx * 31) % 97) / 97 * (H - 8) + 4;
+                ctx.fillRect(sx, sy, 2.4, 2.4);
+              }
+            }
+          }
+
+          chunk.faceTextures[fIdx].needsUpdate = true;
+        }
+      }
+
+      // ======================================================================
+      // 8. 3D FINITE-DIFFERENCE HEAT EQUATION SOLVER (∂T/∂t = α ∇²T)
+      // ======================================================================
+      const LOCAL_FACE_NORMALS = [
+        new THREE.Vector3( 1,  0,  0), // 0: +X
+        new THREE.Vector3(-1,  0,  0), // 1: -X
+        new THREE.Vector3( 0,  1,  0), // 2: +Y
+        new THREE.Vector3( 0, -1,  0), // 3: -Y
+        new THREE.Vector3( 0,  0,  1), // 4: +Z
+        new THREE.Vector3( 0,  0, -1)  // 5: -Z
+      ];
+
+      function getWorldFaceMap(chunk) {
+        // Determine which local face currently points down (-Y), up (+Y), or laterally
+        let downIdx = 3;
+        let upIdx = 2;
+        let minDotY = 999;
+        let maxDotY = -999;
+        const v = new THREE.Vector3();
+
+        for (let f = 0; f < 6; f++) {
+          v.copy(LOCAL_FACE_NORMALS[f]).applyQuaternion(chunk.orientationQuat);
+          if (v.y < minDotY) {
+            minDotY = v.y;
+            downIdx = f;
+          }
+          if (v.y > maxDotY) {
+            maxDotY = v.y;
+            upIdx = f;
+          }
+        }
+        return { downIdx, upIdx };
+      }
+
+      function stepChunkPhysics(chunk, dt) {
+        const preset = FOOD_PRESETS[state.foodKey];
+        const N = GRID_N;
+        const L_m = chunk.sizeCm / 100.0;
+        const dx = L_m / N;
+        const dx2 = dx * dx;
+        const alpha = preset.alpha;
+        const k = preset.k;
+
+        const { downIdx, upIdx } = getWorldFaceMap(chunk);
+        const onPan = chunk.location === 'pan' && state.scoopedChunkId !== chunk.id && !chunk.flipAnim;
+
+        // Salt increases interfacial pan conductance by up to +18% & retains moisture
+        const saltOnContact = chunk.faceSalt[downIdx] || 0;
+        const avgSalt = chunk.faceSalt.reduce((a, b) => a + b, 0) / 6;
+        const hPan = H_PAN_BASE * (1 + 0.18 * saltOnContact);
+
+        // Sub-step explicitly for Fourier stability (Fo <= 0.12)
+        const maxStableDt = (0.11 * dx2) / alpha;
+        const subSteps = Math.max(1, Math.min(28, Math.ceil(dt / maxStableDt)));
+        const subDt = dt / subSteps;
+
+        let g = chunk.grid;
+        let ng = chunk.nextGrid;
+
+        for (let step = 0; step < subSteps; step++) {
+          for (let ix = 0; ix < N; ix++) {
+            for (let iy = 0; iy < N; iy++) {
+              for (let iz = 0; iz < N; iz++) {
+                const idx = (ix * N + iy) * N + iz;
+                const T = g[idx];
+
+                const Txp = ix < N - 1 ? g[((ix + 1) * N + iy) * N + iz] : boundaryTemp(0);
+                const Txm = ix > 0     ? g[((ix - 1) * N + iy) * N + iz] : boundaryTemp(1);
+                const Typ = iy < N - 1 ? g[(ix * N + (iy + 1)) * N + iz] : boundaryTemp(2);
+                const Tym = iy > 0     ? g[(ix * N + (iy - 1)) * N + iz] : boundaryTemp(3);
+                const Tzp = iz < N - 1 ? g[(ix * N + iy) * N + (iz + 1)] : boundaryTemp(4);
+                const Tzm = iz > 0     ? g[(ix * N + iy) * N + (iz - 1)] : boundaryTemp(5);
+
+                function boundaryTemp(fIdx) {
+                  let hEff = H_AIR_SIDE;
+                  let tEnv = AMBIENT_TEMP;
+                  if (fIdx === downIdx) {
+                    if (onPan) {
+                      hEff = hPan;
+                      tEnv = state.currentPanTemp;
+                    } else if (chunk.location === 'plate') {
+                      hEff = H_PLATE_BOT;
+                      tEnv = AMBIENT_TEMP;
+                    }
+                  } else if (fIdx === upIdx) {
+                    hEff = chunk.location === 'plate' ? H_PLATE_AIR : H_AIR_TOP;
+                  }
+                  const biot = (hEff * dx) / k;
+                  return (T + biot * tEnv) / (1 + biot);
+                }
+
+                const laplacian = (Txp + Txm + Typ + Tym + Tzp + Tzm - 6 * T) / dx2;
+                ng[idx] = T + alpha * subDt * laplacian;
+              }
+            }
+          }
+          const tmp = g;
+          g = ng;
+          ng = tmp;
+        }
+
+        chunk.grid = g;
+        chunk.nextGrid = ng;
+
+        // Update Maillard browning on each of the 6 faces & moisture retention
+        const faceTemps = computeSixFaceTemps(chunk);
+        for (let f = 0; f < 6; f++) {
+          const ft = faceTemps[f];
+          if (ft > 118) {
+            const searRate = ((ft - 118) / 85) * 0.032 * (1 + 0.25 * chunk.faceSalt[f]);
+            chunk.faceSear[f] = Math.min(1.0, chunk.faceSear[f] + searRate * dt);
+          }
+        }
+
+        const coreT = getChunkCoreTemp(chunk);
+        if (coreT > 55) {
+          const evapRate = ((coreT - 55) / 55) * 0.0022 * (1 - 0.35 * avgSalt);
+          chunk.moisture = Math.max(0.45, chunk.moisture - evapRate * dt);
+        }
+
+        if (chunk.location === 'plate') {
+          if (chunk.peakPostPlateTemp === null || coreT > chunk.peakPostPlateTemp) {
+            chunk.peakPostPlateTemp = coreT;
+          }
+        }
+      }
+
+      function getChunkCoreTemp(chunk) {
+        const mid = Math.floor(GRID_N / 2);
+        return chunk.grid[(mid * GRID_N + mid) * GRID_N + mid];
+      }
+
+      function computeSixFaceTemps(chunk) {
+        const N = GRID_N;
+        const sums = [0, 0, 0, 0, 0, 0];
+        const count = N * N;
+        for (let a = 0; a < N; a++) {
+          for (let b = 0; b < N; b++) {
+            sums[0] += chunk.grid[((N - 1) * N + a) * N + b];
+            sums[1] += chunk.grid[(0 * N + a) * N + b];
+            sums[2] += chunk.grid[(a * N + (N - 1)) * N + b];
+            sums[3] += chunk.grid[(a * N + 0) * N + b];
+            sums[4] += chunk.grid[(a * N + b) * N + (N - 1)];
+            sums[5] += chunk.grid[(a * N + b) * N + 0];
+          }
+        }
+        return sums.map(s => s / count);
+      }
+
+      // ======================================================================
+      // 9. SIZZLE STEAM / OIL PARTICLE BURSTS
+      // ======================================================================
+      const particles = [];
+      const particleGeo = new THREE.SphereGeometry(0.025, 8, 6);
+
+      function spawnSizzleBurst(pos, intensity) {
+        if (state.currentPanTemp < 85) return;
+        const count = Math.round(6 + intensity * 12);
+        for (let i = 0; i < count; i++) {
+          const mat = new THREE.MeshBasicMaterial({
+            color: i % 3 === 0 ? '#fed7aa' : '#f8fafc',
+            transparent: true,
+            opacity: 0.55
+          });
+          const m = new THREE.Mesh(particleGeo, mat);
+          m.position.set(
+            pos.x + (Math.random() - 0.5) * 0.38,
+            pos.y + 0.04,
+            pos.z + (Math.random() - 0.5) * 0.38
+          );
+          scene.add(m);
+          particles.push({
+            mesh: m,
+            vel: new THREE.Vector3(
+              (Math.random() - 0.5) * 0.45,
+              0.45 + Math.random() * 0.75,
+              (Math.random() - 0.5) * 0.45
+            ),
+            life: 0,
+            maxLife: 0.45 + Math.random() * 0.45
+          });
+        }
+      }
+
+      function updateParticles(dt) {
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.life += dt;
+          if (p.life >= p.maxLife) {
+            scene.remove(p.mesh);
+            p.mesh.material.dispose();
+            particles.splice(i, 1);
+            continue;
+          }
+          p.mesh.position.addScaledVector(p.vel, dt);
+          const ratio = p.life / p.maxLife;
+          p.mesh.scale.setScalar(1 + ratio * 1.6);
+          p.mesh.material.opacity = 0.55 * (1 - ratio);
+        }
+      }
+
+      // ======================================================================
+      // 10. SPATULA FLIPPING, SIDEWAYS ROLLING, SCOOPING, PLATING & SALT
+      // ======================================================================
+      function sampleSurfaceElevationAt(wx, wz) {
+        const distPan = Math.hypot(wx - PAN_POS.x, wz - PAN_POS.z);
+        const distPlate = Math.hypot(wx - PLATE_POS.x, wz - PLATE_POS.z);
+
+        // 1. Cast-iron skillet interior floor (0.338) vs. outer cast-iron wall/rim (0.668)
+        if (distPan < 1.18) {
+          return PAN_POS.y + 0.102; // 0.352: flush above oil/fond without sinking into pan base
+        }
+        if (distPan < 1.82) {
+          return PAN_POS.y + 0.445; // 0.695: clears the 0.668 skillet rim cleanly
+        }
+
+        // 2. Ceramic resting plate interior (0.115) vs. outer raised lip (0.165)
+        if (distPlate < 1.24) {
+          return PLATE_POS.y + 0.018; // 0.128: flush on ceramic plate
+        }
+        if (distPlate < 1.64) {
+          return PLATE_POS.y + 0.075; // 0.185: clears plate rim
+        }
+
+        // 3. 4-Burner Stainless-Steel Gas Cooktop & Spider Grates (top at y = 0.176)
+        const inStoveX = wx >= (STOVE_POS.x - 2.02) && wx <= (STOVE_POS.x + 2.02);
+        const inStoveZ = wz >= (STOVE_POS.z - 1.68) && wz <= (STOVE_POS.z + 1.58);
+        if (inStoveX && inStoveZ) {
+          return 0.205;
+        }
+
+        // 4. Butcher-block kitchen island tabletop (top surface at y = 0.0)
+        return 0.022;
+      }
+
+      function computeSpatulaSurfaceHeight(x, z, isCarrying, rollRad, pitchRad) {
+        const carryLift = isCarrying ? 0.12 : 0.0;
+        // Sample front scoop tip, blade center, and rear heel so no part of the blade clips any surface
+        const hTip = sampleSurfaceElevationAt(x, z - 0.38);
+        const hMid = sampleSurfaceElevationAt(x, z - 0.12);
+        const hHeel = sampleSurfaceElevationAt(x, z + 0.22);
+        const baseSurfaceY = Math.max(hTip, hMid, hHeel);
+
+        // Compensate for blade half-width (0.32) roll and blade length (0.40) pitch so tilted edges never dip below the table
+        const rollClearance = Math.abs(Math.sin(rollRad || 0)) * 0.34;
+        const pitchClearance = Math.max(0, Math.sin(pitchRad || 0)) * 0.40;
+
+        return baseSurfaceY + carryLift + rollClearance + pitchClearance;
+      }
+
+      function setHoldingSpatula(hold) {
+        state.holdingSpatula = hold;
+        const btn = document.getElementById('btn-grab-spatula');
+        const label = document.getElementById('grab-spatula-label');
+        const guide = document.getElementById('spatula-guide-pill');
+
+        btn.classList.toggle('holding', hold);
+        label.textContent = hold ? 'Put Down Spatula' : 'Grab Spatula';
+        guide.classList.toggle('visible', hold);
+
+        if (!hold) {
+          if (state.scoopedChunkId !== null) {
+            releaseScoopedChunk();
+          }
+          state.spatulaTargetPos.copy(SPATULA_REST_POS);
+          state.spatulaPitch = 0;
+          state.spatulaRoll = 0;
+          setToast('🥄', 'Returned 5-slot turner spatula to counter rest');
+        } else {
+          setToast('🥄', 'Holding spatula — glide with WASD/Arrows or mouse, press Space/F to flip');
+        }
+      }
+
+      function findChunkUnderSpatula(radius) {
+        const bx = spatulaGroup.position.x;
+        const bz = spatulaGroup.position.z - 0.14;
+        let best = null;
+        let bestDist = radius;
+        for (const c of state.chunks) {
+          if (c.flipAnim) continue;
+          const d = Math.hypot(c.basePos.x - bx, c.basePos.z - bz);
+          if (d < bestDist) {
+            bestDist = d;
+            best = c;
+          }
+        }
+        return best;
+      }
+
+      function triggerFlipVertical(chunk) {
+        if (!chunk || chunk.flipAnim) return;
+        state.selectedId = chunk.id;
+        if (state.scoopedChunkId === chunk.id) {
+          state.scoopedChunkId = null;
+        }
+        const axis = new THREE.Vector3(1, 0, 0);
+        const targetQuat = new THREE.Quaternion().setFromAxisAngle(axis, Math.PI).multiply(chunk.orientationQuat);
+        chunk.flipAnim = {
+          progress: 0,
+          duration: 0.44,
+          startQuat: chunk.orientationQuat.clone(),
+          endQuat: targetQuat,
+          apexHeight: 0.65
+        };
+        if (chunk.location === 'pan') {
+          spawnSizzleBurst(chunk.mesh.position, 1.0);
+        }
+        setToast('↕', `Flipped Chunk ${chunk.label} 180° — opposite side now faces the heat`);
+        refreshUI();
+      }
+
+      function triggerFlipSideways(chunk, dir) {
+        if (!chunk || chunk.flipAnim) return;
+        state.selectedId = chunk.id;
+        if (state.scoopedChunkId === chunk.id) {
+          state.scoopedChunkId = null;
+        }
+        const axis = new THREE.Vector3(0, 0, 1);
+        const angle = (dir || 1) * (Math.PI / 2);
+        const targetQuat = new THREE.Quaternion().setFromAxisAngle(axis, angle).multiply(chunk.orientationQuat);
+        chunk.flipAnim = {
+          progress: 0,
+          duration: 0.38,
+          startQuat: chunk.orientationQuat.clone(),
+          endQuat: targetQuat,
+          apexHeight: 0.48
+        };
+        if (chunk.location === 'pan') {
+          spawnSizzleBurst(chunk.mesh.position, 0.85);
+        }
+        setToast('↻', `Rolled Chunk ${chunk.label} 90° onto its side edge`);
+        refreshUI();
+      }
+
+      function releaseScoopedChunk() {
+        const chunk = state.chunks.find(c => c.id === state.scoopedChunkId);
+        state.scoopedChunkId = null;
+        if (!chunk) return;
+
+        const bladePos = new THREE.Vector3(
+          spatulaGroup.position.x,
+          spatulaGroup.position.y,
+          spatulaGroup.position.z - 0.14
+        );
+        const distPlate = Math.hypot(bladePos.x - PLATE_POS.x, bladePos.z - PLATE_POS.z);
+        const distPan = Math.hypot(bladePos.x - PAN_POS.x, bladePos.z - PAN_POS.z);
+
+        const targetLoc = distPlate < distPan ? 'plate' : 'pan';
+        const usedSlots = new Set(
+          state.chunks.filter(c => c.id !== chunk.id && c.location === targetLoc).map(c => c.slotIdx)
+        );
+        let bestSlot = 0;
+        let bestDist = 999;
+        for (let s = 0; s < 6; s++) {
+          if (usedSlots.has(s)) continue;
+          const sp = getSlotWorldPos(targetLoc, s);
+          const d = Math.hypot(bladePos.x - sp.x, bladePos.z - sp.z);
+          if (d < bestDist) {
+            bestDist = d;
+            bestSlot = s;
+          }
+        }
+
+        const prevLoc = chunk.location;
+        chunk.location = targetLoc;
+        chunk.slotIdx = bestSlot;
+        positionChunkAtRest(chunk);
+
+        if (targetLoc === 'plate' && prevLoc === 'pan') {
+          const coreT = getChunkCoreTemp(chunk);
+          chunk.platedCoreTemp = coreT;
+          chunk.peakPostPlateTemp = coreT;
+          setToast('🍽️', `Plated Chunk ${chunk.label} at ${coreT.toFixed(1)}°C — watch carryover heat rise!`);
+        } else if (targetLoc === 'pan') {
+          chunk.platedCoreTemp = null;
+          chunk.peakPostPlateTemp = null;
+          spawnSizzleBurst(chunk.basePos, 0.9);
+          setToast('🔥', `Returned Chunk ${chunk.label} to the cast-iron skillet`);
+        }
+
+        refreshUI();
+      }
+
+      function triggerSaltAction(chunk) {
+        if (!chunk) return;
+        state.selectedId = chunk.id;
+        const { upIdx } = getWorldFaceMap(chunk);
+        chunk.faceSalt[upIdx] = Math.min(1.0, chunk.faceSalt[upIdx] + 0.45);
+        updateChunkTextures(chunk);
+
+        state.shakerTask = {
+          targetPos: new THREE.Vector3(chunk.basePos.x, chunk.basePos.y + 0.95, chunk.basePos.z),
+          progress: 0,
+          duration: 0.85
+        };
+
+        const pct = Math.round(chunk.faceSalt[upIdx] * 100);
+        setToast('🧂', `Seasoned Chunk ${chunk.label} top face (${pct}% salt) — boosts sear conductance & juiciness`);
+        refreshUI();
+      }
+
+      function setTargetHeat(newTemp) {
+        state.targetPanTemp = Math.max(24, Math.min(260, Math.round(newTemp)));
+        document.getElementById('dock-heat-slider').value = String(state.targetPanTemp);
+        document.getElementById('dock-pan-target').textContent = `(Burner ${state.targetPanTemp}°)`;
+
+        document.querySelectorAll('.heat-preset-btn').forEach(btn => {
+          const val = Number(btn.dataset.heat);
+          btn.classList.toggle('active', Math.abs(val - state.targetPanTemp) <= 12);
+        });
+      }
+
+      function addChunkToSkillet() {
+        if (state.chunks.length >= 6) {
+          setToast('⚠️', 'Maximum of 6 meat chunks in skillet reached');
+          return;
+        }
+        const used = new Set(state.chunks.filter(c => c.location === 'pan').map(c => c.slotIdx));
+        let slotIdx = 0;
+        for (let i = 0; i < 6; i++) {
+          if (!used.has(i)) { slotIdx = i; break; }
+        }
+        const chunk = createChunkEntity(2.4, slotIdx);
+        state.chunks.push(chunk);
+        state.selectedId = chunk.id;
+        spawnSizzleBurst(chunk.basePos, 0.8);
+        setToast('🥩', `Added Chunk ${chunk.label} (2.4 cm) to skillet`);
+        refreshUI();
+      }
+
+      function removeChunkFromSkillet() {
+        if (state.chunks.length <= 1) {
+          setToast('⚠️', 'Keep at least 1 chunk in the simulation');
+          return;
+        }
+        const idx = state.chunks.findIndex(c => c.id === state.selectedId);
+        const removeIdx = idx >= 0 ? idx : state.chunks.length - 1;
+        const [removed] = state.chunks.splice(removeIdx, 1);
+        if (state.scoopedChunkId === removed.id) state.scoopedChunkId = null;
+        if (removed.mesh) {
+          scene.remove(removed.mesh);
+          removed.mesh.geometry.dispose();
+        }
+        if (removed.labelSprite) {
+          scene.remove(removed.labelSprite);
+        }
+        state.selectedId = state.chunks[0].id;
+        setToast('🗑️', `Removed Chunk ${removed.label}`);
+        refreshUI();
+      }
+
+      function resetSimulation() {
+        state.chunks.forEach(c => {
+          if (c.mesh) {
+            scene.remove(c.mesh);
+            c.mesh.geometry.dispose();
+          }
+          if (c.labelSprite) {
+            scene.remove(c.labelSprite);
+          }
+        });
+        state.chunks = [];
+        state.nextId = 1;
+        state.elapsedSeconds = 0;
+        state.lastHistorySample = -999;
+        state.scoopedChunkId = null;
+        state.shakerTask = null;
+        saltShakerGroup.position.copy(SHAKER_REST_POS);
+        saltShakerGroup.rotation.set(0, 0, 0);
+
+        const chunkA = createChunkEntity(1.5, 0);
+        const chunkB = createChunkEntity(4.0, 1);
+        state.chunks.push(chunkA, chunkB);
+        state.selectedId = chunkA.id;
+        state.currentPanTemp = state.targetPanTemp;
+
+        setToast('🔥', 'Chunk A (1.5 cm) vs Chunk B (4.0 cm) — use WASD/Arrows to move spatula & Space/F to flip');
+        refreshUI();
+      }
+
+      // ======================================================================
+      // 11. POINTER RAYCASTING & NATURAL SPATULA GESTURE INTERACTION
+      // ======================================================================
+      function updatePointerNDC(e) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      }
+
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        window.focus();
+        renderer.domElement.focus({ preventScroll: true });
+        if (e.button !== 0) return;
+        updatePointerNDC(e);
+        raycaster.setFromCamera(pointerNDC, camera);
+
+        // 1. Check click on 5-slot turner spatula
+        const spatHits = raycaster.intersectObject(spatulaHitBox, false);
+        if (spatHits.length > 0) {
+          setHoldingSpatula(!state.holdingSpatula);
+          return;
+        }
+
+        // 2. Check click on fluted glass salt shaker
+        const saltHits = raycaster.intersectObject(saltHitBox, false);
+        if (saltHits.length > 0) {
+          const c = state.chunks.find(item => item.id === (state.scoopedChunkId || state.selectedId)) || state.chunks[0];
+          if (c) triggerSaltAction(c);
+          return;
+        }
+
+        // 3. If holding spatula: scoop under clicked chunk, or place carried chunk onto plate/pan
+        if (state.holdingSpatula) {
+          if (state.scoopedChunkId !== null) {
+            releaseScoopedChunk();
+            return;
+          }
+          const chunkMeshes = state.chunks.map(c => c.mesh).filter(Boolean);
+          const cHits = raycaster.intersectObjects(chunkMeshes, false);
+          if (cHits.length > 0) {
+            const c = state.chunks.find(item => item.id === cHits[0].object.userData.chunkId);
+            if (c && !c.flipAnim) {
+              state.selectedId = c.id;
+              state.scoopedChunkId = c.id;
+              state.spatulaTargetPos.set(c.basePos.x, c.basePos.y + 0.14, c.basePos.z);
+              setToast('🥄', `Scooped Chunk ${c.label} onto spatula — move over Plate & click to serve, or Space to flip`);
+              refreshUI();
+              return;
+            }
+          }
+        }
+
+        // 4. Direct click on a meat chunk selects it (or flips if already selected)
+        const chunkMeshes = state.chunks.map(c => c.mesh).filter(Boolean);
+        const chunkHits = raycaster.intersectObjects(chunkMeshes, false);
+        if (chunkHits.length > 0) {
+          const hitId = chunkHits[0].object.userData.chunkId;
+          const chunk = state.chunks.find(c => c.id === hitId);
+          if (chunk) {
+            if (state.selectedId === chunk.id) {
+              triggerFlipVertical(chunk);
+            } else {
+              state.selectedId = chunk.id;
+              setToast('🥩', `Selected Chunk ${chunk.label} (${chunk.sizeCm.toFixed(1)} cm)`);
+              refreshUI();
+            }
+          }
+        }
+      });
+
+      renderer.domElement.addEventListener('pointermove', (e) => {
+        if (!state.holdingSpatula) return;
+        updatePointerNDC(e);
+        raycaster.setFromCamera(pointerNDC, camera);
+        const hitPt = new THREE.Vector3();
+        if (raycaster.ray.intersectPlane(dragPlane, hitPt)) {
+          const nx = Math.max(-4.3, Math.min(3.8, hitPt.x));
+          const nz = Math.max(-2.4, Math.min(1.85, hitPt.z + 0.25));
+          const ny = computeSpatulaSurfaceHeight(nx, nz, state.scoopedChunkId !== null, state.spatulaRoll, state.spatulaPitch);
+
+          state.spatulaTargetPos.set(nx, ny, nz);
+
+          // Detect fast upward or sideways flick gestures to flip meat naturally
+          const now = performance.now();
+          if (state.lastPointerPos && state.spatulaFlickCooldown <= 0) {
+            const dtMs = Math.max(8, now - state.lastPointerTime);
+            const vy = (state.lastPointerPos.y - e.clientY) / dtMs;
+            const vx = (e.clientX - state.lastPointerPos.x) / dtMs;
+            const candidate = state.chunks.find(c => c.id === state.scoopedChunkId) || findChunkUnderSpatula(0.68);
+            if (candidate && vy > 2.35 && Math.abs(vy) > Math.abs(vx)) {
+              state.spatulaFlickCooldown = 0.55;
+              state.spatulaPitch = -0.42;
+              triggerFlipVertical(candidate);
+            } else if (candidate && Math.abs(vx) > 2.55 && Math.abs(vx) > Math.abs(vy)) {
+              state.spatulaFlickCooldown = 0.55;
+              state.spatulaRoll = Math.sign(vx) * 0.44;
+              triggerFlipSideways(candidate, Math.sign(vx));
+            }
+          }
+          state.lastPointerPos = { x: e.clientX, y: e.clientY };
+          state.lastPointerTime = now;
+        }
+      });
+
+      // ======================================================================
+      // 12. UI REFRESH, 6-FACE TELEMETRY & LIVE SVG TEMPERATURE CHART
+      // ======================================================================
+      function setToast(icon, text) {
+        document.getElementById('toast-icon').textContent = icon;
+        document.getElementById('toast-text').textContent = text;
+      }
+
+      function formatClock(sec) {
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+
+      function getDonenessLabel(coreT, targetT) {
+        if (coreT < targetT - 16) return { text: 'Raw / Cool', color: '#5ac8fa' };
+        if (coreT < targetT - 6)  return { text: 'Warming', color: '#ff9f0a' };
+        if (coreT <= targetT + 5) return { text: 'Perfect Target', color: '#30d158' };
+        return { text: 'Well / Overcooked', color: '#ff453a' };
+      }
+
+      function refreshUI() {
+        const preset = FOOD_PRESETS[state.foodKey];
+        document.getElementById('sim-clock').textContent = formatClock(state.elapsedSeconds);
+        document.getElementById('dock-pan-actual').textContent = `${Math.round(state.currentPanTemp)}°C`;
+
+        // Dock Chunk Selector Tabs
+        const tabsEl = document.getElementById('dock-chunk-tabs');
+        tabsEl.innerHTML = '';
+        state.chunks.forEach(c => {
+          const coreT = getChunkCoreTemp(c);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'chunk-tab' + (c.id === state.selectedId ? ' active' : '');
+          const locIcon = c.location === 'plate' ? '🍽️' : '🔥';
+          btn.innerHTML = `
+            <span class="chunk-swatch" style="background:${c.color}"></span>
+            <span>${c.label} (${c.sizeCm.toFixed(1)} cm)</span>
+            <span class="mono" style="font-size:11px; color:var(--text-primary);">${locIcon} ${coreT.toFixed(0)}°C</span>
+          `;
+          btn.addEventListener('click', () => {
+            state.selectedId = c.id;
+            refreshUI();
+          });
+          tabsEl.appendChild(btn);
+        });
+
+        const active = state.chunks.find(c => c.id === state.selectedId) || state.chunks[0];
+        if (!active) return;
+
+        // Drawer Controls & Telemetry
+        document.getElementById('drawer-alpha-readout').textContent = `α = ${preset.alpha.toExponential(2)} m²/s`;
+        const slider = document.getElementById('chunk-thickness-slider');
+        slider.value = String(active.sizeCm);
+        const relTime = Math.pow(active.sizeCm / 1.0, 2).toFixed(2);
+        document.getElementById('drawer-thickness-val').textContent = `${active.sizeCm.toFixed(1)} cm · t ∝ ${relTime}×`;
+
+        const coreT = getChunkCoreTemp(active);
+        const faceTemps = computeSixFaceTemps(active);
+        const { downIdx } = getWorldFaceMap(active);
+        const contactT = faceTemps[downIdx];
+        const doneness = getDonenessLabel(coreT, preset.targetCore);
+
+        document.getElementById('drawer-chunk-heading').textContent = `Chunk ${active.label} (${active.sizeCm.toFixed(1)} cm)`;
+        const badge = document.getElementById('drawer-doneness-badge');
+        badge.textContent = doneness.text;
+        badge.style.color = doneness.color;
+
+        document.getElementById('tele-core').textContent = `${coreT.toFixed(1)}°C`;
+        document.getElementById('tele-core').style.color = doneness.color;
+
+        const carryoverRise = active.platedCoreTemp !== null
+          ? Math.max(0, (active.peakPostPlateTemp || coreT) - active.platedCoreTemp)
+          : 0;
+        document.getElementById('tele-carryover').textContent = active.location === 'plate'
+          ? `Carryover +${carryoverRise.toFixed(1)}°C`
+          : 'In Skillet';
+
+        const FACE_NAMES = ['+X Right', '−X Left', '+Y Top', '−Y Bottom', '+Z Front', '−Z Back'];
+        document.getElementById('tele-contact').textContent = `${contactT.toFixed(1)}°C`;
+        document.getElementById('tele-contact-face').textContent = FACE_NAMES[downIdx];
+
+        const avgSalt = active.faceSalt.reduce((a, b) => a + b, 0) / 6;
+        const condBonus = Math.round(active.faceSalt[downIdx] * 18);
+        document.getElementById('tele-juiciness').textContent = `${Math.round(active.moisture * 100)}%`;
+        document.getElementById('tele-salt-effect').textContent = `Salt ${Math.round(avgSalt * 100)}% (+${condBonus}% h)`;
+
+        // 6-Face Grid
+        const facesGrid = document.getElementById('six-faces-grid');
+        facesGrid.innerHTML = '';
+        for (let f = 0; f < 6; f++) {
+          const isContact = f === downIdx && active.location === 'pan';
+          const chip = document.createElement('div');
+          chip.className = 'face-chip' + (isContact ? ' pan-contact' : '');
+          chip.innerHTML = `
+            <span style="color:var(--text-secondary); font-weight:600;">${FACE_NAMES[f]}</span>
+            <span class="mono" style="font-weight:700;">${Math.round(faceTemps[f])}°C · Sear ${Math.round(active.faceSear[f] * 100)}%</span>
+          `;
+          facesGrid.appendChild(chip);
+        }
+
+        updateChart(active, preset.targetCore);
+      }
+
+      function updateChart(chunk, targetCore) {
+        const svg = document.getElementById('temp-chart-svg');
+        const W = 310;
+        const H = 134;
+        const padL = 28;
+        const padR = 8;
+        const padT = 10;
+        const padB = 18;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+
+        const hist = chunk.history;
+        const maxT = Math.max(25, hist.length > 0 ? hist[hist.length - 1].t : 25);
+        const minY = 15;
+        const maxY = 230;
+
+        const mapX = t => padL + (t / maxT) * plotW;
+        const mapY = temp => padT + plotH - ((Math.max(minY, Math.min(maxY, temp)) - minY) / (maxY - minY)) * plotH;
+
+        let corePts = '';
+        let surfPts = '';
+        for (let i = 0; i < hist.length; i++) {
+          const x = mapX(hist[i].t).toFixed(1);
+          corePts += `${x},${mapY(hist[i].core).toFixed(1)} `;
+          surfPts += `${x},${mapY(hist[i].surf).toFixed(1)} `;
+        }
+
+        const targetY = mapY(targetCore).toFixed(1);
+
+        svg.innerHTML = `
+          <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
+          <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
+          <line x1="${padL}" y1="${targetY}" x2="${W - padR}" y2="${targetY}" stroke="#30d158" stroke-width="1.2" stroke-dasharray="4 3"/>
+          <text x="3" y="${Number(targetY) + 3}" fill="#30d158" font-size="9" font-family="monospace">${targetCore}°</text>
+          <text x="3" y="${padT + 8}" fill="#707d94" font-size="9" font-family="monospace">220°</text>
+          <text x="3" y="${padT + plotH}" fill="#707d94" font-size="9" font-family="monospace">20°</text>
+          <text x="${W - 36}" y="${H - 3}" fill="#707d94" font-size="9" font-family="monospace">${Math.round(maxT)}s</text>
+          ${surfPts ? `<polyline fill="none" stroke="#ff9f0a" stroke-width="1.6" points="${surfPts.trim()}"/>` : ''}
+          ${corePts ? `<polyline fill="none" stroke="#5ac8fa" stroke-width="2.2" points="${corePts.trim()}"/>` : ''}
+        `;
+      }
+
+      // ======================================================================
+      // 13. ROCK-SOLID KEYBOARD ENGINE, VISUAL KEYCAP FEEDBACK & UI LISTENERS
+      // ======================================================================
+      function flashKeyPill(pillId) {
+        const el = document.getElementById(pillId);
+        if (!el) return;
+        el.classList.add('lit');
+        clearTimeout(el._litTimer);
+        el._litTimer = setTimeout(() => el.classList.remove('lit'), 220);
+      }
+
+      document.addEventListener('click', (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest('button') : null;
+        if (btn) btn.blur();
+      }, true);
+
+      function toggleSkilletDrawer(forceState) {
+        state.drawerOpen = typeof forceState === 'boolean' ? forceState : !state.drawerOpen;
+        const drawer = document.getElementById('skillet-drawer');
+        const btn = document.getElementById('btn-toggle-drawer');
+        const label = document.getElementById('drawer-toggle-label');
+
+        drawer.classList.toggle('open', state.drawerOpen);
+        btn.classList.toggle('open', state.drawerOpen);
+        btn.setAttribute('aria-expanded', String(state.drawerOpen));
+        label.textContent = state.drawerOpen ? 'Hide Controls' : 'Skillet Controls';
+      }
+
+      function toggleXrayMode() {
+        state.xrayMode = !state.xrayMode;
+        document.getElementById('btn-dock-xray').classList.toggle('active', state.xrayMode);
+        document.getElementById('btn-drawer-xray').classList.toggle('xray-active', state.xrayMode);
+        document.getElementById('xray-legend').classList.toggle('visible', state.xrayMode);
+        state.chunks.forEach(updateChunkTextures);
+      }
+
+      document.getElementById('btn-toggle-drawer').addEventListener('click', () => toggleSkilletDrawer());
+      document.getElementById('btn-close-drawer').addEventListener('click', () => toggleSkilletDrawer(false));
+
+      // Speed selector buttons
+      document.querySelectorAll('[data-speed]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-speed]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.speedMultiplier = Number(btn.dataset.speed);
+          document.getElementById('sim-status-dot').classList.toggle('paused', state.speedMultiplier === 0);
+        });
+      });
+
+      // Camera preset buttons
+      document.querySelectorAll('[data-cam]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-cam]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          const preset = CAMERA_PRESETS[btn.dataset.cam];
+          if (preset) {
+            state.camGoalPos.copy(preset.pos);
+            state.camGoalTarget.copy(preset.target);
+            state.camAnimating = true;
+          }
+        });
+      });
+
+      // Food preset & thickness slider
+      document.getElementById('food-preset-select').addEventListener('change', (e) => {
+        state.foodKey = e.target.value;
+        state.chunks.forEach(updateChunkTextures);
+        refreshUI();
+      });
+
+      document.getElementById('chunk-thickness-slider').addEventListener('input', (e) => {
+        const val = parseFloat(e.target.value);
+        const active = state.chunks.find(c => c.id === state.selectedId);
+        if (active) {
+          active.sizeCm = val;
+          buildChunkMesh(active);
+          updateChunkTextures(active);
+          refreshUI();
+        }
+      });
+
+      document.getElementById('btn-add-chunk').addEventListener('click', addChunkToSkillet);
+      document.getElementById('btn-remove-chunk').addEventListener('click', removeChunkFromSkillet);
+      document.getElementById('btn-reset-scene').addEventListener('click', resetSimulation);
+      document.getElementById('btn-drawer-xray').addEventListener('click', toggleXrayMode);
+      document.getElementById('btn-dock-xray').addEventListener('click', toggleXrayMode);
+
+      // Heat controls
+      document.getElementById('btn-heat-down').addEventListener('click', () => setTargetHeat(state.targetPanTemp - 20));
+      document.getElementById('btn-heat-up').addEventListener('click', () => setTargetHeat(state.targetPanTemp + 20));
+      document.getElementById('dock-heat-slider').addEventListener('input', (e) => setTargetHeat(Number(e.target.value)));
+      document.querySelectorAll('.heat-preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => setTargetHeat(Number(btn.dataset.heat)));
+      });
+
+      // Bottom dock tool buttons
+      document.getElementById('btn-grab-spatula').addEventListener('click', () => setHoldingSpatula(!state.holdingSpatula));
+      document.getElementById('btn-flip-vertical').addEventListener('click', () => {
+        const c = state.chunks.find(item => item.id === (state.scoopedChunkId || state.selectedId)) || state.chunks[0];
+        if (c) triggerFlipVertical(c);
+      });
+      document.getElementById('btn-flip-sideways').addEventListener('click', () => {
+        const c = state.chunks.find(item => item.id === (state.scoopedChunkId || state.selectedId)) || state.chunks[0];
+        if (c) triggerFlipSideways(c, 1);
+      });
+      document.getElementById('btn-add-salt').addEventListener('click', () => {
+        const c = state.chunks.find(item => item.id === (state.scoopedChunkId || state.selectedId)) || state.chunks[0];
+        if (c) triggerSaltAction(c);
+      });
+
+      function handleKeyboardScoopOrPlate() {
+        if (!state.holdingSpatula) {
+          setHoldingSpatula(true);
+        }
+        if (state.scoopedChunkId !== null) {
+          const carried = state.chunks.find(c => c.id === state.scoopedChunkId);
+          if (carried) {
+            const distPlate = Math.hypot(spatulaGroup.position.x - PLATE_POS.x, spatulaGroup.position.z - PLATE_POS.z);
+            const distPan = Math.hypot(spatulaGroup.position.x - PAN_POS.x, spatulaGroup.position.z - PAN_POS.z);
+            if (carried.location === 'pan' && distPlate >= 1.55) {
+              state.spatulaTargetPos.set(PLATE_POS.x, computeSpatulaSurfaceHeight(PLATE_POS.x, PLATE_POS.z + 0.14, true), PLATE_POS.z + 0.14);
+              setTimeout(() => {
+                if (state.scoopedChunkId === carried.id) releaseScoopedChunk();
+              }, 240);
+              return;
+            }
+            if (carried.location === 'plate' && distPan >= 1.45) {
+              state.spatulaTargetPos.set(PAN_POS.x, computeSpatulaSurfaceHeight(PAN_POS.x, PAN_POS.z + 0.14, true), PAN_POS.z + 0.14);
+              setTimeout(() => {
+                if (state.scoopedChunkId === carried.id) releaseScoopedChunk();
+              }, 240);
+              return;
+            }
+          }
+          releaseScoopedChunk();
+          return;
+        }
+
+        const target = findChunkUnderSpatula(0.85)
+          || state.chunks.find(c => c.id === state.selectedId)
+          || state.chunks[0];
+        if (target && !target.flipAnim) {
+          state.selectedId = target.id;
+          state.scoopedChunkId = target.id;
+          const sx = target.basePos.x;
+          const sz = target.basePos.z + 0.14;
+          state.spatulaTargetPos.set(sx, computeSpatulaSurfaceHeight(sx, sz, true), sz);
+          if (target.location === 'pan') {
+            spawnSizzleBurst(target.mesh.position, 0.55);
+          }
+          setToast('🥄', `Scooped Chunk ${target.label} onto spatula! Press P/Enter again to serve on Plate, or Space to flip`);
+          refreshUI();
+        }
+      }
+
+      window.addEventListener('keydown', (e) => {
+        const tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : '';
+        if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+
+        const code = e.code || '';
+        const k = (e.key || '').toLowerCase();
+
+        if (
+          code === 'ArrowUp' || code === 'ArrowDown' || code === 'ArrowLeft' || code === 'ArrowRight' ||
+          code === 'Space' || code === 'Tab' || k === ' '
+        ) {
+          e.preventDefault();
+        }
+
+        if (
+          code === 'KeyW' || code === 'KeyA' || code === 'KeyS' || code === 'KeyD' ||
+          code === 'ArrowUp' || code === 'ArrowDown' || code === 'ArrowLeft' || code === 'ArrowRight' ||
+          k === 'w' || k === 'a' || k === 's' || k === 'd'
+        ) {
+          state.keysDown.add(code || k);
+          flashKeyPill('kbd-move');
+          if (!state.holdingSpatula) {
+            setHoldingSpatula(true);
+          }
+          return;
+        }
+
+        if (e.repeat) return;
+
+        if (code === 'Space' || code === 'KeyF' || k === ' ' || k === 'f') {
+          flashKeyPill('kbd-flip');
+          if (!state.holdingSpatula) setHoldingSpatula(true);
+          const target = state.chunks.find(c => c.id === state.scoopedChunkId)
+            || findChunkUnderSpatula(0.85)
+            || state.chunks.find(c => c.id === state.selectedId)
+            || state.chunks[0];
+          if (target) {
+            const sx = target.basePos.x;
+            const sz = target.basePos.z + 0.14;
+            state.spatulaTargetPos.set(sx, computeSpatulaSurfaceHeight(sx, sz, false), sz);
+            state.spatulaPitch = -0.38;
+            triggerFlipVertical(target);
+          }
+          return;
+        }
+
+        if (code === 'KeyQ' || code === 'KeyE' || code === 'KeyR' || k === 'q' || k === 'e' || k === 'r') {
+          flashKeyPill('kbd-roll');
+          if (!state.holdingSpatula) setHoldingSpatula(true);
+          const dir = (code === 'KeyQ' || k === 'q') ? -1 : 1;
+          const target = state.chunks.find(c => c.id === state.scoopedChunkId)
+            || findChunkUnderSpatula(0.85)
+            || state.chunks.find(c => c.id === state.selectedId)
+            || state.chunks[0];
+          if (target) {
+            const sx = target.basePos.x;
+            const sz = target.basePos.z + 0.14;
+            state.spatulaTargetPos.set(sx, computeSpatulaSurfaceHeight(sx, sz, false), sz);
+            state.spatulaRoll = dir * 0.42;
+            triggerFlipSideways(target, dir);
+          }
+          return;
+        }
+
+        if (code === 'KeyP' || code === 'Enter' || code === 'NumpadEnter' || k === 'p' || k === 'enter') {
+          flashKeyPill('kbd-plate');
+          handleKeyboardScoopOrPlate();
+          return;
+        }
+
+        if (code === 'KeyG' || k === 'g') {
+          setHoldingSpatula(!state.holdingSpatula);
+          return;
+        }
+
+        if (code === 'KeyK' || code === 'KeyT' || k === 'k' || k === 't') {
+          flashKeyPill('kbd-salt');
+          const c = state.chunks.find(item => item.id === (state.scoopedChunkId || state.selectedId)) || state.chunks[0];
+          if (c) triggerSaltAction(c);
+          return;
+        }
+
+        if (code === 'Equal' || code === 'NumpadAdd' || k === '+' || k === '=') {
+          flashKeyPill('kbd-heat');
+          setTargetHeat(state.targetPanTemp + 20);
+          return;
+        }
+        if (code === 'Minus' || code === 'NumpadSubtract' || k === '-' || k === '_') {
+          flashKeyPill('kbd-heat');
+          setTargetHeat(state.targetPanTemp - 20);
+          return;
+        }
+
+        if (code === 'Tab' || k === 'tab') {
+          flashKeyPill('kbd-chunk');
+          if (state.chunks.length > 0) {
+            const idx = state.chunks.findIndex(c => c.id === state.selectedId);
+            const step = e.shiftKey ? -1 : 1;
+            const nextIdx = (idx + step + state.chunks.length) % state.chunks.length;
+            state.selectedId = state.chunks[nextIdx].id;
+            const c = state.chunks[nextIdx];
+            setToast('🥩', `Selected Chunk ${c.label} (${c.sizeCm.toFixed(1)} cm)`);
+            refreshUI();
+          }
+          return;
+        }
+        if (code.startsWith('Digit') || (k >= '1' && k <= '6')) {
+          const num = Number(k);
+          if (num >= 1 && num <= state.chunks.length) {
+            flashKeyPill('kbd-chunk');
+            const c = state.chunks[num - 1];
+            state.selectedId = c.id;
+            setToast('🥩', `Selected Chunk ${c.label} (${c.sizeCm.toFixed(1)} cm)`);
+            refreshUI();
+          }
+          return;
+        }
+
+        if (code === 'KeyX' || k === 'x') {
+          flashKeyPill('kbd-xray');
+          toggleXrayMode();
+          return;
+        }
+        if (code === 'KeyC' || k === 'c') {
+          toggleSkilletDrawer();
+          return;
+        }
+
+        if (code === 'Escape' || k === 'escape') {
+          if (state.holdingSpatula) {
+            setHoldingSpatula(false);
+          } else if (state.drawerOpen) {
+            toggleSkilletDrawer(false);
+          }
+        }
+      }, true);
+
+      window.addEventListener('keyup', (e) => {
+        const code = e.code || '';
+        const k = (e.key || '').toLowerCase();
+        state.keysDown.delete(code);
+        state.keysDown.delete(k);
+      }, true);
+
+      window.addEventListener('blur', () => {
+        state.keysDown.clear();
+      });
+
+      // ======================================================================
+      // 14. MAIN 60 FPS RENDER & THERMAL PHYSICS LOOP
+      // ======================================================================
+      let prevFrameTime = 0;
+      let uiSyncAccum = 0;
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        if (!prevFrameTime) prevFrameTime = now;
+        const realDt = Math.min(0.1, (now - prevFrameTime) / 1000);
+        prevFrameTime = now;
+
+        if (state.spatulaFlickCooldown > 0) {
+          state.spatulaFlickCooldown = Math.max(0, state.spatulaFlickCooldown - realDt);
+        }
+
+        // 0. Continuous Keyboard-Driven 3D Spatula Movement (WASD / Arrow Keys)
+        let moveX = 0;
+        let moveZ = 0;
+        if (state.keysDown.has('KeyA') || state.keysDown.has('ArrowLeft') || state.keysDown.has('a')) moveX -= 1;
+        if (state.keysDown.has('KeyD') || state.keysDown.has('ArrowRight') || state.keysDown.has('d')) moveX += 1;
+        if (state.keysDown.has('KeyW') || state.keysDown.has('ArrowUp') || state.keysDown.has('w')) moveZ -= 1;
+        if (state.keysDown.has('KeyS') || state.keysDown.has('ArrowDown') || state.keysDown.has('s')) moveZ += 1;
+
+        if (moveX !== 0 || moveZ !== 0) {
+          const len = Math.hypot(moveX, moveZ);
+          const speed = 4.25;
+          const nextX = Math.max(-4.3, Math.min(3.8, state.spatulaTargetPos.x + (moveX / len) * speed * realDt));
+          const nextZ = Math.max(-2.4, Math.min(1.85, state.spatulaTargetPos.z + (moveZ / len) * speed * realDt));
+          state.spatulaRoll = -(moveX / len) * 0.16;
+          const targetY = computeSpatulaSurfaceHeight(nextX, nextZ, state.scoopedChunkId !== null, state.spatulaRoll, state.spatulaPitch);
+
+          state.spatulaTargetPos.set(nextX, targetY, nextZ);
+        }
+
+        // 1. Cast-Iron Skillet Thermal Ramping, Rotating Stove Knobs & Animated Gas Flames
+        const panDiff = state.targetPanTemp - state.currentPanTemp;
+        const rampRate = panDiff > 0 ? 18.0 : 9.5;
+        const stepSimDt = state.speedMultiplier > 0 ? realDt * state.speedMultiplier : realDt * 0.5;
+        state.currentPanTemp += Math.sign(panDiff) * Math.min(Math.abs(panDiff), rampRate * stepSimDt);
+
+        const valveNorm = Math.max(0, Math.min(1, (state.targetPanTemp - 24) / 236));
+        if (stoveKnobs[0]) {
+          stoveKnobs[0].rotation.y = -valveNorm * (Math.PI * 1.45);
+        }
+        // 2. Smoothly Interpolate 5-Slot Turner Spatula Position & Pitch/Roll with Strict Surface Floor Guard
+        const horizAlpha = Math.min(1, realDt * 15);
+        spatulaGroup.position.x += (state.spatulaTargetPos.x - spatulaGroup.position.x) * horizAlpha;
+        spatulaGroup.position.z += (state.spatulaTargetPos.z - spatulaGroup.position.z) * horizAlpha;
+
+        state.spatulaPitch *= Math.pow(0.08, realDt);
+        state.spatulaRoll *= Math.pow(0.08, realDt);
+        spatulaGroup.rotation.x = state.spatulaPitch;
+        spatulaGroup.rotation.z = state.spatulaRoll;
+
+        const safeMinY = state.holdingSpatula
+          ? computeSpatulaSurfaceHeight(
+              spatulaGroup.position.x,
+              spatulaGroup.position.z,
+              state.scoopedChunkId !== null,
+              state.spatulaRoll,
+              state.spatulaPitch
+            )
+          : SPATULA_REST_POS.y;
+        spatulaGroup.position.y += (safeMinY - spatulaGroup.position.y) * Math.min(1, realDt * 22);
+        if (spatulaGroup.position.y < safeMinY - 0.002) {
+          spatulaGroup.position.y = safeMinY;
+        }
+
+        // 3. Animate Salt Shaker Sprinkling over Active Meat Chunk
+        if (state.shakerTask) {
+          state.shakerTask.progress += realDt / state.shakerTask.duration;
+          const p = state.shakerTask.progress;
+          if (p >= 1) {
+            state.shakerTask = null;
+            saltShakerGroup.position.copy(SHAKER_REST_POS);
+            saltShakerGroup.rotation.set(0, 0, 0);
+          } else if (p < 0.25) {
+            saltShakerGroup.position.lerpVectors(SHAKER_REST_POS, state.shakerTask.targetPos, p / 0.25);
+          } else if (p < 0.75) {
+            const shakePhase = (p - 0.25) / 0.50;
+            saltShakerGroup.position.copy(state.shakerTask.targetPos);
+            saltShakerGroup.position.y += Math.sin(shakePhase * Math.PI * 6) * 0.09;
+            saltShakerGroup.rotation.z = 2.35 + Math.sin(shakePhase * Math.PI * 6) * 0.22;
+          } else {
+            saltShakerGroup.position.lerpVectors(state.shakerTask.targetPos, SHAKER_REST_POS, (p - 0.75) / 0.25);
+            saltShakerGroup.rotation.z = 2.35 * (1 - (p - 0.75) / 0.25);
+          }
+        }
+
+        // 4. Step 3D Heat Equation Solver & Chunk Animations
+        const simDt = realDt * state.speedMultiplier;
+        if (simDt > 0) {
+          state.elapsedSeconds += simDt;
+        }
+
+        const shouldSampleHistory = (state.elapsedSeconds - state.lastHistorySample) >= 1.0;
+        if (shouldSampleHistory) {
+          state.lastHistorySample = state.elapsedSeconds;
+        }
+
+        state.chunks.forEach(chunk => {
+          if (simDt > 0) {
+            stepChunkPhysics(chunk, simDt);
+          }
+
+          // Update flip / sideways roll parabolic arc
+          if (chunk.flipAnim) {
+            chunk.flipAnim.progress += realDt / chunk.flipAnim.duration;
+            const u = Math.min(1, chunk.flipAnim.progress);
+            const ease = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+            chunk.orientationQuat.slerpQuaternions(chunk.flipAnim.startQuat, chunk.flipAnim.endQuat, ease);
+            chunk.mesh.quaternion.copy(chunk.orientationQuat);
+            positionChunkAtRest(chunk);
+            const arcY = Math.sin(u * Math.PI) * chunk.flipAnim.apexHeight;
+            chunk.mesh.position.y += arcY;
+            if (u >= 1) {
+              chunk.flipAnim = null;
+              positionChunkAtRest(chunk);
+            }
+          } else if (state.scoopedChunkId === chunk.id) {
+            // Ride atop the slotted spatula blade
+            const halfH = getChunkEffectiveHalfHeight(chunk);
+            chunk.basePos.set(
+              spatulaGroup.position.x,
+              spatulaGroup.position.y + 0.02 + halfH,
+              spatulaGroup.position.z - 0.14
+            );
+            chunk.mesh.position.copy(chunk.basePos);
+            chunk.labelSprite.position.set(chunk.basePos.x, chunk.basePos.y + halfH + 0.22, chunk.basePos.z);
+          } else {
+            positionChunkAtRest(chunk);
+          }
+
+          if (shouldSampleHistory) {
+            const { downIdx } = getWorldFaceMap(chunk);
+            const faceTemps = computeSixFaceTemps(chunk);
+            chunk.history.push({
+              t: state.elapsedSeconds,
+              core: getChunkCoreTemp(chunk),
+              surf: faceTemps[downIdx]
+            });
+            if (chunk.history.length > 240) chunk.history.shift();
+          }
+
+          if (chunk.labelSprite && chunk.labelSprite.userData.redraw) {
+            chunk.labelSprite.userData.redraw(getChunkCoreTemp(chunk), chunk.location);
+          }
+        });
+
+        // Continuous ambient sizzle steam when meat is searing in hot skillet
+        if (simDt > 0 && state.currentPanTemp > 135 && Math.random() < 0.25) {
+          const panChunks = state.chunks.filter(c => c.location === 'pan' && state.scoopedChunkId !== c.id);
+          if (panChunks.length > 0) {
+            const rc = panChunks[Math.floor(Math.random() * panChunks.length)];
+            spawnSizzleBurst(rc.basePos, 0.25);
+          }
+        }
+        updateParticles(realDt);
+
+        // 5. Smooth Camera Preset Interpolation & OrbitControls Update
+        if (state.camAnimating) {
+          camera.position.lerp(state.camGoalPos, Math.min(1, realDt * 6));
+          controls.target.lerp(state.camGoalTarget, Math.min(1, realDt * 6));
+          if (camera.position.distanceTo(state.camGoalPos) < 0.02) {
+            state.camAnimating = false;
+          }
+        }
+        controls.update();
+
+        // 6. Periodic Texture & Telemetry Sync (~8 Hz)
+        uiSyncAccum += realDt;
+        if (uiSyncAccum >= 0.12) {
+          uiSyncAccum = 0;
+          state.chunks.forEach(updateChunkTextures);
+          refreshUI();
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      // Initialize immediately so preview renders on frame 1
+      handleResize();
+      resetSimulation();
+      renderer.render(scene, camera);
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
