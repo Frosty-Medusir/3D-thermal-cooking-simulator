@@ -896,12 +896,6 @@
       }
     }
 
-    @media (max-width: 860px), (pointer: coarse) {
-      .mobile-controls {
-        display: grid;
-      }
-    }
-
     .mobile-controls {
       display: none;
       position: fixed;
@@ -912,6 +906,12 @@
       grid-template-columns: 132px 1fr;
       align-items: end;
       pointer-events: none;
+    }
+
+    @media (max-width: 860px), (pointer: coarse) {
+      .mobile-controls {
+        display: grid;
+      }
     }
 
     .mobile-dpad {
@@ -1309,10 +1309,10 @@
           alpha: 1.35e-7,
           k: 0.45,
           targetCore: 63,
-          rawRgb: [176, 44, 52],
-          midRgb: [148, 86, 76],
-          cookedRgb: [112, 74, 58],
-          searRgb: [46, 23, 13]
+          rawRgb: [118, 34, 30],
+          midRgb: [126, 68, 58],
+          cookedRgb: [108, 68, 49],
+          searRgb: [70, 35, 18]
         },
         chicken: {
           name: 'Chicken Breast',
@@ -1619,19 +1619,19 @@
         rCtx.fillRect(0, 0, 512, 512);
 
         const grad = ctx.createRadialGradient(256, 256, 24, 256, 256, 238);
-        grad.addColorStop(0, 'rgba(196, 114, 32, 0.52)');
-        grad.addColorStop(0.58, 'rgba(148, 78, 20, 0.38)');
+        grad.addColorStop(0, 'rgba(164, 94, 38, 0.38)');
+        grad.addColorStop(0.58, 'rgba(120, 63, 24, 0.28)');
         grad.addColorStop(1, 'rgba(24, 18, 14, 0.0)');
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, 512, 512);
 
-        for (let i = 0; i < 520; i++) {
+        for (let i = 0; i < 110; i++) {
           const ang = Math.random() * Math.PI * 2;
           const rad = Math.random() * 222;
           const x = 256 + Math.cos(ang) * rad;
           const y = 256 + Math.sin(ang) * rad;
-          const sz = 1.5 + Math.random() * 5.2;
-          ctx.fillStyle = Math.random() > 0.38 ? 'rgba(226, 142, 46, 0.34)' : 'rgba(98, 46, 14, 0.36)';
+          const sz = 0.8 + Math.random() * 3.2;
+          ctx.fillStyle = Math.random() > 0.38 ? 'rgba(180, 118, 62, 0.16)' : 'rgba(78, 42, 20, 0.18)';
           ctx.beginPath();
           ctx.arc(x, y, sz, 0, Math.PI * 2);
           ctx.fill();
@@ -1958,9 +1958,9 @@
       const castIronMat = new THREE.MeshStandardMaterial({
         color: '#17191d',
         bumpMap: ironBump,
-        bumpScale: 0.01,
-        roughness: 0.46,
-        metalness: 0.78
+        bumpScale: 0.014,
+        roughness: 0.66,
+        metalness: 0.32
       });
 
       const panBase = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.34, 0.085, 48), castIronMat);
@@ -1974,9 +1974,9 @@
         new THREE.MeshStandardMaterial({
           color: '#17191d',
           bumpMap: ironBump,
-          bumpScale: 0.01,
-          roughness: 0.48,
-          metalness: 0.78,
+          bumpScale: 0.014,
+          roughness: 0.68,
+          metalness: 0.32,
           side: THREE.DoubleSide
         })
       );
@@ -2026,11 +2026,11 @@
         transparent: true,
         opacity: 0.82
       });
-      for (let b = 0; b < 36; b++) {
+      for (let b = 0; b < 12; b++) {
         const ang = (b * 2.39996) % (Math.PI * 2);
         const rad = 0.18 + ((b * 0.19) % 1.04);
-        const drop = new THREE.Mesh(new THREE.SphereGeometry(0.018 + (b % 3) * 0.008, 10, 8), oilDropMat);
-        drop.scale.set(1.2, 0.35, 1.2);
+        const drop = new THREE.Mesh(new THREE.SphereGeometry(0.014 + (b % 3) * 0.005, 10, 8), oilDropMat);
+        drop.scale.set(1.35, 0.22, 1.35);
         drop.position.set(Math.cos(ang) * rad, 0.091, Math.sin(ang) * rad);
         skilletGroup.add(drop);
         oilBubbleMeshes.push({ mesh: drop, phase: b * 0.7, baseScale: 0.9 + (b % 3) * 0.25 });
@@ -2069,8 +2069,8 @@
 
       const blackTurnerMat = new THREE.MeshStandardMaterial({
         color: '#181a1f',
-        roughness: 0.36,
-        metalness: 0.18
+        roughness: 0.48,
+        metalness: 0.04
       });
 
       const turnerSteelMat = new THREE.MeshStandardMaterial({
@@ -2141,22 +2141,24 @@
         const grp = new THREE.Group();
 
         if (isSalt) {
-          const fillMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.88 });
-          const fillMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.195, 0.39, 24), fillMat);
-          fillMesh.position.y = 0.21;
+          const fillMat = new THREE.MeshStandardMaterial({ color: '#f4f1e8', roughness: 0.9 });
+          const fillMesh = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.34, 0.29), fillMat);
+          fillMesh.position.y = 0.20;
           grp.add(fillMesh);
 
           const flutedGlassMat = new THREE.MeshPhysicalMaterial({
-            color: '#e0f2fe',
+            color: '#f1f7f8',
             bumpMap: flutedBumpTex,
-            bumpScale: 0.018,
+            bumpScale: 0.003,
             transparent: true,
-            opacity: 0.46,
-            roughness: 0.07,
+            opacity: 0.24,
+            depthWrite: false,
+            roughness: 0.12,
             metalness: 0.02,
-            clearcoat: 1.0
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.06
           });
-          const glassBody = new THREE.Mesh(new THREE.CylinderGeometry(0.212, 0.232, 0.56, 24), flutedGlassMat);
+          const glassBody = new THREE.Mesh(new THREE.BoxGeometry(0.39, 0.55, 0.39), flutedGlassMat);
           glassBody.position.y = 0.28;
           glassBody.castShadow = true;
           grp.add(glassBody);
@@ -2184,20 +2186,23 @@
         collar.position.y = 0.58;
         grp.add(collar);
 
-        const dome = new THREE.Mesh(
-          new THREE.SphereGeometry(0.202, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.5),
-          turnerSteelMat
-        );
-        dome.position.y = 0.62;
-        grp.add(dome);
+        const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.208, 0.208, 0.15, 32), turnerSteelMat);
+        lid.position.y = 0.69;
+        lid.castShadow = true;
+        grp.add(lid);
+
+        const lidRim = new THREE.Mesh(new THREE.TorusGeometry(0.202, 0.012, 8, 32), turnerSteelMat);
+        lidRim.rotation.x = Math.PI / 2;
+        lidRim.position.y = 0.765;
+        grp.add(lidRim);
 
         const holeMat = new THREE.MeshBasicMaterial({ color: '#1e293b' });
         for (let h = 0; h < 11; h++) {
           const r = h === 0 ? 0 : (h < 5 ? 0.062 : 0.115);
           const a = (h / 10) * Math.PI * 2;
-          const dot = new THREE.Mesh(new THREE.CircleGeometry(0.011, 8), holeMat);
+          const dot = new THREE.Mesh(new THREE.CircleGeometry(0.012, 8), holeMat);
           dot.rotation.x = -Math.PI / 2;
-          dot.position.set(Math.cos(a) * r, 0.824, Math.sin(a) * r);
+          dot.position.set(Math.cos(a) * r, 0.767, Math.sin(a) * r);
           grp.add(dot);
         }
 
@@ -2273,8 +2278,8 @@
           const ny = y / (h * 0.5);
           const nz = z / (d * 0.5);
           // Organic rounded corners + butcher-cut muscle grain undulation
-          const cornerSoft = 1 - 0.11 * (nx * nx * ny * ny + ny * ny * nz * nz + nx * nx * nz * nz);
-          const organic = 1 + 0.045 * Math.sin(nx * 3.1 + seed) * Math.cos(nz * 2.7 - seed);
+          const cornerSoft = 1 - 0.18 * (nx * nx * ny * ny + ny * ny * nz * nz + nx * nx * nz * nz);
+          const organic = 1 + 0.035 * Math.sin(nx * 3.1 + seed) * Math.cos(nz * 2.7 - seed);
           pos.setXYZ(i, x * cornerSoft * organic, y * cornerSoft, z * cornerSoft * organic);
         }
         geo.computeVertexNormals();
@@ -2328,23 +2333,56 @@
         grid.fill(INITIAL_TEMP);
 
         const faceCanvases = [];
+        const faceGridCanvases = [];
         const faceTextures = [];
+        const faceBumpTextures = [];
         const faceMaterials = [];
 
         for (let f = 0; f < 6; f++) {
           const c = document.createElement('canvas');
           c.width = 96;
           c.height = 96;
+          const gridCanvas = document.createElement('canvas');
+          gridCanvas.width = GRID_N;
+          gridCanvas.height = GRID_N;
+          const bumpCanvas = document.createElement('canvas');
+          bumpCanvas.width = 96;
+          bumpCanvas.height = 96;
+          const bumpCtx = bumpCanvas.getContext('2d');
+          let bumpSeed = (idx * 7919 + f * 104729) >>> 0;
+          const bumpRandom = () => {
+            bumpSeed = (Math.imul(bumpSeed, 1664525) + 1013904223) >>> 0;
+            return bumpSeed / 4294967296;
+          };
+          bumpCtx.fillStyle = '#808080';
+          bumpCtx.fillRect(0, 0, 96, 96);
+          for (let grain = 0; grain < 150; grain++) {
+            const x = bumpRandom() * 96;
+            const y = bumpRandom() * 96;
+            const length = 2 + bumpRandom() * 11;
+            const shade = Math.round(112 + bumpRandom() * 32);
+            bumpCtx.strokeStyle = `rgb(${shade},${shade},${shade})`;
+            bumpCtx.lineWidth = 0.5 + bumpRandom() * 1.2;
+            bumpCtx.beginPath();
+            bumpCtx.moveTo(x, y);
+            bumpCtx.quadraticCurveTo(x + length * 0.5, y + (bumpRandom() - 0.5) * 3, x + length, y + (bumpRandom() - 0.5) * 4);
+            bumpCtx.stroke();
+          }
           const tex = new THREE.CanvasTexture(c);
+          const bumpTex = new THREE.CanvasTexture(bumpCanvas);
           const mat = new THREE.MeshPhysicalMaterial({
             map: tex,
-            roughness: 0.42,
+            bumpMap: bumpTex,
+            bumpScale: 0.022,
+            roughness: 0.4,
             metalness: 0.04,
-            clearcoat: 0.28,
-            clearcoatRoughness: 0.35
+            clearcoat: 0.42,
+            clearcoatRoughness: 0.28
           });
           faceCanvases.push(c);
+          faceGridCanvases.push(gridCanvas);
           faceTextures.push(tex);
+          faceBumpTextures.push(bumpTex);
           faceMaterials.push(mat);
         }
 
@@ -2367,7 +2405,9 @@
           flipAnim: null,
           basePos: getSlotWorldPos('pan', slotIdx),
           faceCanvases,
+          faceGridCanvases,
           faceTextures,
+          faceBumpTextures,
           faceMaterials,
           mesh: null,
           labelSprite: null
@@ -2460,9 +2500,16 @@
         for (let fIdx = 0; fIdx < 6; fIdx++) {
           const canvas = chunk.faceCanvases[fIdx];
           const ctx = canvas.getContext('2d');
+          const gridCanvas = chunk.faceGridCanvases[fIdx];
+          const gridCtx = gridCanvas.getContext('2d');
           const mat = chunk.faceMaterials[fIdx];
           const sear = chunk.faceSear[fIdx];
           const salt = chunk.faceSalt[fIdx];
+          let detailSeed = (chunk.id * 7919 + fIdx * 104729) >>> 0;
+          const detailRandom = () => {
+            detailSeed = (Math.imul(detailSeed, 1664525) + 1013904223) >>> 0;
+            return detailSeed / 4294967296;
+          };
 
           if (state.xrayMode) {
             // Render internal volumetric thermal gradient slice
@@ -2470,63 +2517,96 @@
               for (let gy = 0; gy < GRID_N; gy++) {
                 const temp = sampleFaceNodeTemp(chunk, fIdx, (gx + 0.5) / GRID_N, (gy + 0.5) / GRID_N);
                 const rgb = tempToThermalRgb(temp);
-                ctx.fillStyle = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
-                ctx.fillRect(
-                  Math.floor((gx / GRID_N) * W),
-                  Math.floor((gy / GRID_N) * H),
-                  Math.ceil(W / GRID_N) + 1,
-                  Math.ceil(H / GRID_N) + 1
-                );
+                gridCtx.fillStyle = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+                gridCtx.fillRect(gx, gy, 1, 1);
               }
             }
+            ctx.imageSmoothingEnabled = true;
+            ctx.drawImage(gridCanvas, 0, 0, W, H);
             mat.transparent = true;
             mat.opacity = 0.86;
             mat.emissive.set('#0f172a');
+            mat.bumpScale = 0.002;
           } else {
             mat.transparent = false;
             mat.opacity = 1.0;
             mat.emissive.set('#000000');
+            mat.roughness = 0.36 + (1 - chunk.moisture) * 0.28 + sear * 0.1;
+            mat.clearcoat = 0.18 + chunk.moisture * 0.28;
+            mat.bumpScale = 0.022;
 
-            // Render 7x7 temperature-driven food surface + marbling + cracked pepper, herbs & salt crystals
+            // Interpolate the solver cells into a continuous food surface texture.
             for (let gx = 0; gx < GRID_N; gx++) {
               for (let gy = 0; gy < GRID_N; gy++) {
                 const temp = sampleFaceNodeTemp(chunk, fIdx, (gx + 0.5) / GRID_N, (gy + 0.5) / GRID_N);
                 const rgb = computeFoodRgb(preset, temp, sear);
-                ctx.fillStyle = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
-                ctx.fillRect(
-                  Math.floor((gx / GRID_N) * W),
-                  Math.floor((gy / GRID_N) * H),
-                  Math.ceil(W / GRID_N) + 1,
-                  Math.ceil(H / GRID_N) + 1
+                gridCtx.fillStyle = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+                gridCtx.fillRect(gx, gy, 1, 1);
+              }
+            }
+            ctx.imageSmoothingEnabled = true;
+            ctx.drawImage(gridCanvas, 0, 0, W, H);
+
+            for (let grain = 0; grain < 90; grain++) {
+              const light = detailRandom() > 0.58;
+              ctx.fillStyle = light
+                ? `rgba(255, 224, 205, ${0.025 + detailRandom() * 0.045})`
+                : `rgba(48, 20, 15, ${0.025 + detailRandom() * 0.05})`;
+              const grainSize = 0.4 + detailRandom() * 1.1;
+              ctx.fillRect(detailRandom() * W, detailRandom() * H, grainSize, grainSize);
+            }
+
+            if (sear > 0.04) {
+              const patchCount = Math.round(8 + sear * 22);
+              for (let patch = 0; patch < patchCount; patch++) {
+                const alpha = Math.min(0.28, sear * (0.12 + detailRandom() * 0.2));
+                ctx.fillStyle = `rgba(67, 31, 16, ${alpha})`;
+                ctx.beginPath();
+                ctx.ellipse(
+                  detailRandom() * W,
+                  detailRandom() * H,
+                  2 + detailRandom() * 8,
+                  1.5 + detailRandom() * 4,
+                  detailRandom() * Math.PI,
+                  0,
+                  Math.PI * 2
                 );
+                ctx.fill();
               }
             }
 
-            // Intramuscular fat marbling / grain streaks
+            // Fine, irregular intramuscular fat threads rather than repeated bands.
             ctx.strokeStyle = state.foodKey === 'beef'
-              ? `rgba(248, 224, 218, ${0.26 * (1 - sear * 0.7)})`
-              : `rgba(255, 250, 235, ${0.18 * (1 - sear * 0.6)})`;
-            ctx.lineWidth = 2.2;
-            for (let m = 0; m < 7; m++) {
+              ? `rgba(248, 224, 218, ${0.18 * (1 - sear * 0.7)})`
+              : `rgba(255, 250, 235, ${0.12 * (1 - sear * 0.6)})`;
+            ctx.lineWidth = 0.7;
+            for (let m = 0; m < 4; m++) {
               ctx.beginPath();
-              const y0 = ((m * 17 + fIdx * 11) % 82) + 7;
-              ctx.moveTo(4, y0);
-              ctx.bezierCurveTo(32, y0 - 8, 64, y0 + 9, 92, y0 - 3);
+              const x0 = detailRandom() * 24;
+              const y0 = detailRandom() * 96;
+              ctx.moveTo(x0, y0);
+              ctx.bezierCurveTo(
+                x0 + 20 + detailRandom() * 14, y0 + (detailRandom() - 0.5) * 22,
+                x0 + 52 + detailRandom() * 12, y0 + (detailRandom() - 0.5) * 20,
+                Math.min(96, x0 + 72), y0 + (detailRandom() - 0.5) * 16
+              );
               ctx.stroke();
             }
 
-            // Cracked black pepper & chopped green herb garnish
-            for (let p = 0; p < 30; p++) {
-              const px = ((p * 41 + fIdx * 29) % 93) / 93 * (W - 10) + 5;
-              const py = ((p * 71 + fIdx * 13) % 91) / 91 * (H - 10) + 5;
-              if (p % 5 === 0) {
-                ctx.fillStyle = 'rgba(34, 118, 42, 0.82)';
+            // Scattered cracked pepper and a restrained amount of cooked herb.
+            for (let p = 0; p < 22; p++) {
+              const px = 4 + detailRandom() * (W - 8);
+              const py = 4 + detailRandom() * (H - 8);
+              if (p === 0 && sear > 0.18 && state.foodKey !== 'potato') {
+                ctx.fillStyle = 'rgba(34, 92, 40, 0.62)';
                 ctx.beginPath();
-                ctx.ellipse(px, py, 3.6, 2.0, (p * 0.7) % Math.PI, 0, Math.PI * 2);
+                ctx.ellipse(px, py, 2.8, 1.4, detailRandom() * Math.PI, 0, Math.PI * 2);
                 ctx.fill();
               } else {
-                ctx.fillStyle = p % 2 === 0 ? 'rgba(20, 16, 13, 0.76)' : 'rgba(68, 52, 38, 0.65)';
-                ctx.fillRect(px, py, 2.5, 2.5);
+                ctx.fillStyle = p % 2 === 0 ? 'rgba(20, 16, 13, 0.72)' : 'rgba(68, 52, 38, 0.64)';
+                ctx.beginPath();
+                ctx.ellipse(px, py, 0.8 + detailRandom() * 1.1, 0.6 + detailRandom() * 0.8, detailRandom(), 0, Math.PI * 2);
+                ctx.fill();
               }
             }
 
@@ -2535,9 +2615,13 @@
               const crystalCount = Math.round(salt * 65);
               ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
               for (let s = 0; s < crystalCount; s++) {
-                const sx = ((s * 53 + fIdx * 19) % 97) / 97 * (W - 8) + 4;
-                const sy = ((s * 37 + fIdx * 31) % 97) / 97 * (H - 8) + 4;
-                ctx.fillRect(sx, sy, 2.4, 2.4);
+                const sx = 4 + detailRandom() * (W - 8);
+                const sy = 4 + detailRandom() * (H - 8);
+                ctx.save();
+                ctx.translate(sx, sy);
+                ctx.rotate(detailRandom() * Math.PI);
+                ctx.fillRect(-1.3, -0.8, 2.6, 1.6);
+                ctx.restore();
               }
             }
           }
