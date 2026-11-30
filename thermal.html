@@ -793,6 +793,30 @@
       .brand-hint, .kbd-bar {
         display: none;
       }
+      .top-hud {
+        top: 8px;
+        left: 8px;
+        right: 8px;
+        gap: 6px;
+      }
+      .top-pill-group {
+        gap: 6px;
+        padding: 5px 7px;
+      }
+      .top-pill-group .brand-title,
+      .top-pill-group [data-speed="1"],
+      .top-pill-group [data-speed="12"] {
+        display: none;
+      }
+      .top-pill-group .seg-control {
+        margin-left: 2px;
+      }
+      .controls-toggle-btn {
+        padding: 7px 9px;
+      }
+      .controls-toggle-btn .kbd-badge {
+        display: none;
+      }
       .dock-actions-row {
         grid-template-columns: repeat(3, 1fr);
       }
@@ -801,6 +825,171 @@
       }
       .skillet-drawer {
         bottom: 185px;
+        top: 58px;
+        right: 8px;
+        max-width: calc(100vw - 16px);
+      }
+      .kitchen-dock-wrap {
+        bottom: max(8px, env(safe-area-inset-bottom));
+        left: 8px;
+        right: 8px;
+      }
+      .kitchen-dock {
+        padding: 7px 8px;
+        gap: 6px;
+        border-radius: 14px;
+      }
+      .dock-top-row {
+        gap: 5px;
+        padding-bottom: 5px;
+      }
+      .chunk-tabs {
+        width: 100%;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .chunk-tabs::-webkit-scrollbar {
+        display: none;
+      }
+      .chunk-tab {
+        flex: 0 0 auto;
+        padding: 5px 8px;
+        font-size: 11px;
+      }
+      .heat-control-bar {
+        width: 100%;
+        flex-wrap: nowrap;
+        gap: 5px;
+        padding: 4px 6px;
+      }
+      .heat-mini-slider {
+        width: auto !important;
+        flex: 1;
+      }
+      .heat-presets {
+        display: none;
+      }
+      .dock-actions-row {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 5px;
+      }
+      .dock-tool-btn {
+        min-height: 44px;
+        padding: 6px 3px;
+        gap: 0;
+        font-size: 16px;
+      }
+      .dock-tool-btn > span:nth-child(2),
+      .dock-tool-btn .kbd-badge {
+        display: none;
+      }
+      .status-toast {
+        top: 58px;
+        left: 8px;
+        max-width: calc(100vw - 16px);
+        font-size: 11px;
+      }
+      .xray-scale-pill {
+        left: 8px;
+        bottom: 174px;
+      }
+    }
+
+    @media (max-width: 860px), (pointer: coarse) {
+      .mobile-controls {
+        display: grid;
+      }
+    }
+
+    .mobile-controls {
+      display: none;
+      position: fixed;
+      left: 10px;
+      right: 10px;
+      bottom: calc(155px + env(safe-area-inset-bottom));
+      z-index: 27;
+      grid-template-columns: 132px 1fr;
+      align-items: end;
+      pointer-events: none;
+    }
+
+    .mobile-dpad {
+      width: 132px;
+      height: 132px;
+      position: relative;
+      pointer-events: auto;
+    }
+
+    .mobile-dpad button,
+    .mobile-action-grid button {
+      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      color: #ffffff;
+      background: rgba(18, 22, 31, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.38);
+    }
+
+    .mobile-dpad button {
+      position: absolute;
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .mobile-dpad button:active,
+    .mobile-action-grid button:active {
+      background: rgba(10, 132, 255, 0.52);
+      border-color: #93c5fd;
+      transform: scale(0.96);
+    }
+
+    .mobile-up { left: 44px; top: 0; }
+    .mobile-left { left: 0; top: 44px; }
+    .mobile-down { left: 44px; top: 88px; }
+    .mobile-right { left: 88px; top: 44px; }
+
+    .mobile-action-grid {
+      justify-self: end;
+      width: 150px;
+      display: grid;
+      grid-template-columns: repeat(2, 72px);
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .mobile-action-grid button {
+      height: 44px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    @media (max-height: 620px) {
+      .mobile-controls {
+        bottom: calc(135px + env(safe-area-inset-bottom));
+        grid-template-columns: 112px 1fr;
+      }
+      .mobile-dpad {
+        width: 112px;
+        height: 112px;
+        transform: scale(0.85);
+        transform-origin: left bottom;
+      }
+      .mobile-action-grid {
+        grid-template-columns: repeat(3, 48px);
+        width: 156px;
+      }
+      .mobile-action-grid button {
+        width: 48px;
+        font-size: 9px;
       }
     }
   </style>
@@ -873,6 +1062,23 @@
       <span>65°C</span>
       <span>120°C</span>
       <span>180°C+</span>
+    </div>
+  </div>
+
+  <div class="mobile-controls" aria-label="Mobile spatula controls">
+    <div class="mobile-dpad" aria-label="Move spatula">
+      <button type="button" class="mobile-up" data-mobile-key="KeyW" aria-label="Move spatula forward">▲</button>
+      <button type="button" class="mobile-left" data-mobile-key="KeyA" aria-label="Move spatula left">◀</button>
+      <button type="button" class="mobile-down" data-mobile-key="KeyS" aria-label="Move spatula back">▼</button>
+      <button type="button" class="mobile-right" data-mobile-key="KeyD" aria-label="Move spatula right">▶</button>
+    </div>
+    <div class="mobile-action-grid" aria-label="Spatula actions">
+      <button type="button" id="btn-mobile-grab" aria-label="Grab spatula">🥄 Grab</button>
+      <button type="button" id="btn-mobile-scoop" aria-label="Scoop or serve">P Plate</button>
+      <button type="button" id="btn-mobile-flip" aria-label="Flip meat">↕ Flip</button>
+      <button type="button" id="btn-mobile-roll" aria-label="Roll meat sideways">↻ Roll</button>
+      <button type="button" id="btn-mobile-salt" aria-label="Season with salt">🧂 Salt</button>
+      <button type="button" id="btn-mobile-xray" aria-label="Toggle 3D X-ray">🧊 X-Ray</button>
     </div>
   </div>
 
@@ -3179,6 +3385,48 @@
         const c = state.chunks.find(item => item.id === (state.scoopedChunkId || state.selectedId)) || state.chunks[0];
         if (c) triggerSaltAction(c);
       });
+
+      // Touch-first on-screen spatula controls
+      document.querySelectorAll('[data-mobile-key]').forEach(btn => {
+        const code = btn.dataset.mobileKey;
+        const press = (e) => {
+          e.preventDefault();
+          if (e.pointerId !== undefined && btn.setPointerCapture) {
+            btn.setPointerCapture(e.pointerId);
+          }
+          if (!state.holdingSpatula) setHoldingSpatula(true);
+          state.keysDown.add(code);
+          flashKeyPill('kbd-move');
+        };
+        const release = (e) => {
+          e.preventDefault();
+          state.keysDown.delete(code);
+        };
+        btn.addEventListener('pointerdown', press);
+        btn.addEventListener('pointerup', release);
+        btn.addEventListener('pointercancel', release);
+        btn.addEventListener('lostpointercapture', release);
+      });
+
+      document.getElementById('btn-mobile-grab').addEventListener('click', () => {
+        setHoldingSpatula(!state.holdingSpatula);
+      });
+      document.getElementById('btn-mobile-scoop').addEventListener('click', () => {
+        handleKeyboardScoopOrPlate();
+      });
+      document.getElementById('btn-mobile-flip').addEventListener('click', () => {
+        const c = state.chunks.find(item => item.id === (state.scoopedChunkId || state.selectedId)) || state.chunks[0];
+        if (c) triggerFlipVertical(c);
+      });
+      document.getElementById('btn-mobile-roll').addEventListener('click', () => {
+        const c = state.chunks.find(item => item.id === (state.scoopedChunkId || state.selectedId)) || state.chunks[0];
+        if (c) triggerFlipSideways(c, 1);
+      });
+      document.getElementById('btn-mobile-salt').addEventListener('click', () => {
+        const c = state.chunks.find(item => item.id === (state.scoopedChunkId || state.selectedId)) || state.chunks[0];
+        if (c) triggerSaltAction(c);
+      });
+      document.getElementById('btn-mobile-xray').addEventListener('click', toggleXrayMode);
 
       function handleKeyboardScoopOrPlate() {
         if (!state.holdingSpatula) {
